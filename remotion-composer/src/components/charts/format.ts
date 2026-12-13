@@ -21,3 +21,7 @@ export function formatKpiValue(target: number, progress: number): string {
   if (target >= 1_000) return `${(current / 1_000).toFixed(1)}K`;
   return current.toFixed(decimals);
 }
+
+/** Size of a percentage change: at least one decimal ("12.0"), more when it is written with more. */
+export const formatKpiChange = (change: number): string =>
+  Math.abs(change).toFixed(Math.max(decimalsOf(change), 1));

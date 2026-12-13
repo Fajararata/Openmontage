@@ -11,14 +11,14 @@ FORMAT = Path(__file__).resolve().parents[2] / "remotion-composer/src/components
 SPRING_ENDS = (0.9999999999999998, 0.9999999999999999)
 
 
-def _format(calls: list[tuple[float, float]]) -> list[str]:
+def _format(calls: list[tuple[float, ...]], function: str = "formatKpiValue") -> list[str]:
     """Run the production formatter in Node, not a copy of it."""
     node = shutil.which("node")
     if not node:
         pytest.skip("Node unavailable")
     script = (
-        f"import {{ formatKpiValue }} from {json.dumps(FORMAT.as_uri())};"
-        f"console.log(JSON.stringify({json.dumps(calls)}.map(([t, p]) => formatKpiValue(t, p))));"
+        f"import {{ {function} }} from {json.dumps(FORMAT.as_uri())};"
+        f"console.log(JSON.stringify({json.dumps(calls)}.map((args) => {function}(...args))));"
     )
     proc = subprocess.run(
         [node, "--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", script],
@@ -53,8 +53,26 @@ def test_count_up_keeps_the_target_digits_and_scale() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    "change, shown",
+    [
+        # One decimal turned these into "0.3", "0.0" and "1.0".
+        (0.25, "0.25"),
+        (0.04, "0.04"),
+        (-0.995, "0.995"),
+        (1e-7, "0.0000001"),
+        # These look the same as before.
+        (3.2, "3.2"),
+        (-12, "12.0"),
+        (1234.5, "1234.5"),
+    ],
+)
+def test_change_keeps_its_precision_and_at_least_one_decimal(change, shown) -> None:
+    assert _format([(change,)], "formatKpiChange") == [shown]
+
+
 def test_rendered_card_shows_the_decimals(tmp_path) -> None:
-    """12.5, 1.76 and 0.72 used to render exactly like 12, 2 and 1."""
+    """12.5, 1.76 and 0.72 used to render exactly like 12, 2 and 1, and a change of 0.25 like 0.3."""
     image = pytest.importorskip("PIL.Image")
     chops = pytest.importorskip("PIL.ImageChops")
     composer = FORMAT.parents[3]
@@ -66,10 +84,10 @@ def test_rendered_card_shows_the_decimals(tmp_path) -> None:
         cwd=composer, check=True, capture_output=True,
     )
 
-    def still(values: list[float]):
+    def still(values: list[float], change: float = 0):
         cut = {
             "id": "k", "in_seconds": 0, "out_seconds": 6, "type": "kpi_grid", "title": "KPI",
-            "chartData": [{"label": f"M{i}", "value": v} for i, v in enumerate(values)],
+            "chartData": [{"label": f"M{i}", "value": v, "change": change} for i, v in enumerate(values)],
         }
         props = tmp_path / "props.json"
         props.write_text(json.dumps({"cuts": [cut], "theme": "clean-professional"}))
@@ -82,3 +100,4 @@ def test_rendered_card_shows_the_decimals(tmp_path) -> None:
         return image.open(png).convert("RGB")
 
     assert chops.difference(still([12.5, 1.76, 0.72]), still([12, 2, 1])).getbbox() is not None
+    assert chops.difference(still([7], change=0.25), still([7], change=0.3)).getbbox() is not None
