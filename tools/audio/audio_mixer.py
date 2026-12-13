@@ -576,6 +576,11 @@ class AudioMixer(BaseTool):
         for i, track in enumerate(all_tracks):
             input_args.extend(["-i", track["path"]])
             filters = self._track_filters(track)
+            if target is not None:
+                # When one stream ends before the others, FFmpeg can drop the
+                # rest of the ducked music at random. Keep every track open
+                # with silence; only the final atrim ends the mix.
+                filters.append("apad")
 
             if filters:
                 filter_chain = ",".join(filters)
@@ -607,14 +612,7 @@ class AudioMixer(BaseTool):
                 )
             else:
                 filter_parts.append(f"[a{speech_indices[0]}]acopy[speech_all]")
-            if target is not None:
-                filter_parts.append("[speech_all]asplit=2[speech_key_raw][speech_out]")
-                filter_parts.append(
-                    f"[speech_key_raw]apad=whole_dur={target},"
-                    f"atrim=duration={target},asetpts=PTS-STARTPTS[speech_key]"
-                )
-            else:
-                filter_parts.append("[speech_all]asplit=2[speech_key][speech_out]")
+            filter_parts.append("[speech_all]asplit=2[speech_key][speech_out]")
 
             # Mix music tracks together
             music_start = len(speech_tracks)

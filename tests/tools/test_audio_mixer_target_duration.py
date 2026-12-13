@@ -95,9 +95,10 @@ def test_full_mix_rejects_invalid_target_duration(tmp_path, target) -> None:
 
 
 def test_full_mix_target_duration_is_stable_across_runs(tmp_path) -> None:
-    # Several short tracks of different lengths: with apad=whole_dur on the final
-    # premix, FFmpeg n9.0.2 returned 2 s, 3 s or 6 s mixes at random for the same
-    # inputs. Repeat the same mix so a nondeterministic cut shows up.
+    # Several short tracks of different lengths: FFmpeg 9 cut the mix, or only
+    # its music, at 2 s or 3 s at random for the same inputs. Repeat the same mix
+    # so a nondeterministic cut shows up, and measure the tail as well as the
+    # length: a padded but silent tail has the right duration.
     speech = tmp_path / "speech.wav"
     music = tmp_path / "music.wav"
     sfx = tmp_path / "sfx.wav"
@@ -112,6 +113,7 @@ def test_full_mix_target_duration_is_stable_across_runs(tmp_path) -> None:
     ]
 
     durations = []
+    tails = []
     for run in range(8):
         output = tmp_path / f"mix_{run}.wav"
         result = AudioMixer().execute({
@@ -124,5 +126,39 @@ def test_full_mix_target_duration_is_stable_across_runs(tmp_path) -> None:
         })
         assert result.success, result.error
         durations.append(round(_duration(output), 2))
+        tails.append(round(_tail_rms(output, 4.0, 5.5)))
 
     assert durations == [pytest.approx(6.0, abs=0.05)] * len(durations), durations
+    assert all(tail > 100 for tail in tails), tails
+
+
+def test_full_mix_keeps_music_until_a_target_shorter_than_the_tracks(tmp_path) -> None:
+    # Trimming the ducking key at the target cut up to ~0.2 s of music before it,
+    # at random. The speech is near-silent so it cannot hide the missing music.
+    speech = tmp_path / "speech.wav"
+    music = tmp_path / "music.wav"
+    sfx = tmp_path / "sfx.wav"
+    _tone(speech, 440, 8)
+    _tone(music, 220, 10)
+    _tone(sfx, 880, 1)
+
+    tails = []
+    for run in range(12):
+        output = tmp_path / f"mix_{run}.wav"
+        result = AudioMixer().execute({
+            "operation": "full_mix",
+            "tracks": [
+                {"path": str(speech), "role": "speech", "volume": 0.01},
+                {"path": str(music), "role": "music"},
+                {"path": str(sfx), "role": "sfx"},
+            ],
+            "ducking": {"enabled": True, "attack_ms": 100, "release_ms": 200},
+            "normalize": False,
+            "target_duration": 4,
+            "output_path": str(output),
+        })
+        assert result.success, result.error
+        assert _duration(output) == pytest.approx(4.0, abs=0.05)
+        tails.append(round(_tail_rms(output, 3.91, 3.99)))
+
+    assert all(tail > 100 for tail in tails), tails
