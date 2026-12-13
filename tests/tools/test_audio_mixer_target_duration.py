@@ -95,7 +95,7 @@ def test_full_mix_rejects_invalid_target_duration(tmp_path, target) -> None:
 
 
 def test_full_mix_target_duration_is_stable_across_runs(tmp_path) -> None:
-    # Several short tracks of different lengths: FFmpeg 9 cut the mix, or only
+    # Several short tracks of different lengths: FFmpeg cut the mix, or only
     # its music, at 2 s or 3 s at random for the same inputs. Repeat the same mix
     # so a nondeterministic cut shows up, and measure the tail as well as the
     # length: a padded but silent tail has the right duration.
@@ -162,3 +162,37 @@ def test_full_mix_keeps_music_until_a_target_shorter_than_the_tracks(tmp_path) -
         tails.append(round(_tail_rms(output, 3.91, 3.99)))
 
     assert all(tail > 100 for tail in tails), tails
+
+
+@pytest.mark.parametrize("ducking", [True, False])
+def test_full_mix_with_an_empty_first_track_ends_at_the_target(tmp_path, monkeypatch, ducking) -> None:
+    # Padding a track that has no samples must not keep FFmpeg running forever.
+    # The timeout ends a runaway mix, and MP3 keeps its output small.
+    empty = tmp_path / "empty.wav"
+    music = tmp_path / "music.wav"
+    output = tmp_path / "mix.mp3"
+    with wave.open(str(empty), "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(44100)
+    _tone(music, 220, 6)
+
+    mixer = AudioMixer()
+    run_command = mixer.run_command
+    monkeypatch.setattr(
+        mixer, "run_command", lambda cmd, **kwargs: run_command(cmd, **{**kwargs, "timeout": 10})
+    )
+    result = mixer.execute({
+        "operation": "full_mix",
+        "tracks": [
+            {"path": str(empty), "role": "speech"},
+            {"path": str(music), "role": "music"},
+        ],
+        "ducking": {"enabled": ducking},
+        "normalize": False,
+        "target_duration": 6,
+        "output_path": str(output),
+    })
+
+    assert result.success, result.error
+    assert _duration(output) == pytest.approx(6.0, abs=0.1)
