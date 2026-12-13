@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import time
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
@@ -314,8 +315,14 @@ def create_app() -> FastAPI:
         return response
 
     # Loopback binding alone does not prevent browser DNS-rebinding requests.
+    # Opt-in LAN access: `python -m backlot serve --host 0.0.0.0` (BACKLOT_HOST)
+    # serves any Host header. There is no authentication, so only do this on a
+    # network you trust.
+    lan = os.environ.get("BACKLOT_HOST", "127.0.0.1") not in ("127.0.0.1", "localhost", "::1")
     app.add_middleware(
-        TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"], www_redirect=False,
+        TrustedHostMiddleware,
+        allowed_hosts=["*"] if lan else ["127.0.0.1", "localhost"],
+        www_redirect=False,
     )
     return app
 

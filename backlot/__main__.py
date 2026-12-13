@@ -79,10 +79,12 @@ def cmd_open(project_id: str | None) -> int:
     return 0
 
 
-def cmd_serve(port: int) -> int:
+def cmd_serve(port: int, host: str | None = None) -> int:
     import uvicorn
 
-    uvicorn.run("backlot.server:app", host="127.0.0.1", port=port, log_level="warning")
+    host = host or os.environ.get("BACKLOT_HOST", "127.0.0.1")
+    os.environ["BACKLOT_HOST"] = host  # the server reads it to relax the Host check
+    uvicorn.run("backlot.server:app", host=host, port=port, log_level="warning")
     return 0
 
 
@@ -95,12 +97,13 @@ def main(argv: list[str] | None = None) -> int:
 
     p_serve = sub.add_parser("serve", help="run the Backlot server in the foreground")
     p_serve.add_argument("--port", type=int, default=_port())
+    p_serve.add_argument("--host", default=None, help="bind address (default 127.0.0.1; 0.0.0.0 exposes it to your network, no auth)")
 
     args = parser.parse_args(argv)
     if args.command == "open":
         return cmd_open(args.project_id)
     if args.command == "serve":
-        return cmd_serve(args.port)
+        return cmd_serve(args.port, args.host)
     parser.print_help()
     return 2
 
