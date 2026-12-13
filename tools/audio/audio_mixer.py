@@ -581,9 +581,10 @@ class AudioMixer(BaseTool):
                 # rest of the ducked music at random. Keep every track open
                 # with silence; only the final atrim ends the mix.
                 filters.append("apad")
-                # apad on a track with no samples emits frames without a
-                # timestamp, which atrim never ends: number those frames.
-                filters.append("asetpts='if(isnan(PTS),N/SR/TB,PTS)'")
+                # On a track with no samples, apad emits frames with a missing
+                # timestamp, or a huge negative one after adelay. atrim never
+                # ends those and the other tracks go silent: number them.
+                filters.append("asetpts='if(gte(PTS,0),PTS,N/SR/TB)'")
 
             if filters:
                 filter_chain = ",".join(filters)

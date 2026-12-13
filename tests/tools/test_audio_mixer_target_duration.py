@@ -164,10 +164,14 @@ def test_full_mix_keeps_music_until_a_target_shorter_than_the_tracks(tmp_path) -
     assert all(tail > 100 for tail in tails), tails
 
 
+@pytest.mark.parametrize("start_seconds", [0, 1])
 @pytest.mark.parametrize("ducking", [True, False])
-def test_full_mix_with_an_empty_first_track_ends_at_the_target(tmp_path, monkeypatch, ducking) -> None:
-    # Padding a track that has no samples must not keep FFmpeg running forever.
-    # The timeout ends a runaway mix, and MP3 keeps its output small.
+def test_full_mix_with_an_empty_first_track_keeps_the_music(
+    tmp_path, monkeypatch, ducking, start_seconds
+) -> None:
+    # Padding a track that has no samples must not keep FFmpeg running forever,
+    # nor silence the other tracks. The timeout ends a runaway mix, and MP3
+    # keeps its output small.
     empty = tmp_path / "empty.wav"
     music = tmp_path / "music.wav"
     output = tmp_path / "mix.mp3"
@@ -185,7 +189,7 @@ def test_full_mix_with_an_empty_first_track_ends_at_the_target(tmp_path, monkeyp
     result = mixer.execute({
         "operation": "full_mix",
         "tracks": [
-            {"path": str(empty), "role": "speech"},
+            {"path": str(empty), "role": "speech", "start_seconds": start_seconds},
             {"path": str(music), "role": "music"},
         ],
         "ducking": {"enabled": ducking},
@@ -196,3 +200,9 @@ def test_full_mix_with_an_empty_first_track_ends_at_the_target(tmp_path, monkeyp
 
     assert result.success, result.error
     assert _duration(output) == pytest.approx(6.0, abs=0.1)
+    decoded = tmp_path / "mix.wav"
+    subprocess.run(
+        ["ffmpeg", "-y", "-i", str(output), str(decoded)],
+        capture_output=True, check=True, timeout=30,
+    )
+    assert _tail_rms(decoded, 4.0, 5.5) > 100
