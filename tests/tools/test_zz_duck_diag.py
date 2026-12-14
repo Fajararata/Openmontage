@@ -13,9 +13,9 @@ pytestmark = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="FFmpeg requi
 def _ref(tmp, speech, music, attack, release):
     out = tmp / f"ref_{attack}_{release}.wav"
     graph = (
-        "[0:a]asplit=2[voice][key_raw];[key_raw]apad[key];"
-        f"[1:a][key]sidechaincompress=threshold=0.02:ratio=9:attack={attack}:release={release}:"
-        "level_sc=1:mix=0.9,volume=0.45[bed];"
+        "[0:a]asplit=2[voice][key_raw];[key_raw]apad[key];[1:a]apad[music];"
+        f"[music][key]sidechaincompress=threshold=0.02:ratio=9:attack={attack}:release={release}:"
+        "level_sc=1:mix=0.9,atrim=duration=2,volume=0.45[bed];"
         "[voice][bed]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=1:level=0[out]"
     )
     subprocess.run(["ffmpeg", "-y", "-i", str(speech), "-i", str(music), "-filter_complex", graph,

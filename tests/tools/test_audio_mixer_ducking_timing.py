@@ -84,9 +84,9 @@ def test_full_mix_matches_independent_millisecond_ffmpeg_reference(tmp_path):
     reference = tmp_path / "reference.wav"
     # Explicit native sidechain inputs, with the requested millisecond values.
     graph = (
-        "[0:a]asplit=2[voice][key_raw];[key_raw]apad[key];"
-        "[1:a][key]sidechaincompress=threshold=0.02:ratio=9:attack=200:release=500:"
-        "level_sc=1:mix=0.9,volume=0.45[bed];"
+        "[0:a]asplit=2[voice][key_raw];[key_raw]apad[key];[1:a]apad[music];"
+        "[music][key]sidechaincompress=threshold=0.02:ratio=9:attack=200:release=500:"
+        "level_sc=1:mix=0.9,atrim=duration=2,volume=0.45[bed];"
         "[voice][bed]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=1:level=0[out]"
     )
     subprocess.run(
