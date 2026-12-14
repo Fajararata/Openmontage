@@ -451,9 +451,14 @@ class AudioMixer(BaseTool):
         attack = ducking.get("attack_ms", 200)
         release = ducking.get("release_ms", 500)
 
-        # Sidechain compress: use speech as the key signal to duck music
+        # Sidechain compress: use speech as the key signal to duck music.
+        # sidechaincompress stops at the first input to end, even with music
+        # still queued, and on threaded ffmpeg builds the key can finish first,
+        # cutting the music bed short. Padding the key with silence (it is only
+        # a level detector) means the music's own end is what stops it.
         filter_complex = (
-            f"[1:a]sidechaincompress="
+            f"[0:a]apad[duck_key];"
+            f"[1:a][duck_key]sidechaincompress="
             f"threshold=0.02:ratio=9:attack={attack}:release={release}:"
             f"level_sc=1:mix=0.9[ducked];"
             f"[ducked]volume={music_vol * 3}[music_out];"  # compensate sidechain level
@@ -607,14 +612,13 @@ class AudioMixer(BaseTool):
                 )
             else:
                 filter_parts.append(f"[a{speech_indices[0]}]acopy[speech_all]")
-            if target is not None:
-                filter_parts.append("[speech_all]asplit=2[speech_key_raw][speech_out]")
-                filter_parts.append(
-                    f"[speech_key_raw]apad=whole_dur={target},"
-                    f"atrim=duration={target},asetpts=PTS-STARTPTS[speech_key]"
-                )
-            else:
-                filter_parts.append("[speech_all]asplit=2[speech_key][speech_out]")
+            # The key is padded with silence without limit: sidechaincompress
+            # stops at the first input to end, even with music still queued,
+            # and on threaded ffmpeg builds the key branch can finish first and
+            # cut the music bed short. With an endless key, the music's own end
+            # stops the compressor; the key is only a level detector.
+            filter_parts.append("[speech_all]asplit=2[speech_key_raw][speech_out]")
+            filter_parts.append("[speech_key_raw]apad[speech_key]")
 
             # Mix music tracks together
             music_start = len(speech_tracks)

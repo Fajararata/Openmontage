@@ -13,7 +13,7 @@ pytestmark = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="FFmpeg requi
 def _ref(tmp, speech, music, attack, release):
     out = tmp / f"ref_{attack}_{release}.wav"
     graph = (
-        "[0:a]asplit=2[voice][key];"
+        "[0:a]asplit=2[voice][key_raw];[key_raw]apad[key];"
         f"[1:a][key]sidechaincompress=threshold=0.02:ratio=9:attack={attack}:release={release}:"
         "level_sc=1:mix=0.9,volume=0.45[bed];"
         "[voice][bed]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=1:level=0[out]"
@@ -30,7 +30,7 @@ def _win(s, rate, w=0.01):
 
 def test_zz_duck_diag(tmp_path):
     lines = []
-    for i in range(30):
+    for i in range(60):
         d = tmp_path / str(i)
         d.mkdir()
         out, speech, music = _execute(d, "full_mix", {"attack_ms": 200, "release_ms": 500})
