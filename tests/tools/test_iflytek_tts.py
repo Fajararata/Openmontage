@@ -396,6 +396,47 @@ class TestErrors:
 
 
 class TestSelectorRouting:
+    @pytest.mark.parametrize(
+        "controls,expected",
+        [
+            ({"speed": 1.0, "pitch": 0}, (50, 50)),
+            ({"speed": 0.25, "pitch": -50}, (0, 0)),
+            ({"speed": 4.0, "pitch": 50}, (100, 100)),
+            ({"speaking_rate": 0.5, "speed": 2.0, "pitch": -25}, (25, 25)),
+        ],
+    )
+    def test_dts_controls(self, credentials, tmp_path, controls, expected):
+        from tools.audio.tts_selector import TTSSelector
+
+        with patch("requests.post", side_effect=[_create_ok(), _query(5)]) as post, \
+             patch("requests.get", return_value=_FakeResponse(content=b"SELECTED")):
+            result = TTSSelector().execute(
+                {
+                    "text": "Test narration",
+                    "preferred_provider": "iflytek",
+                    "voice_id": "test-voice",
+                    "output_path": str(tmp_path / "selector.mp3"),
+                    **controls,
+                }
+            )
+
+        assert result.success, result.error
+        parameter = post.call_args_list[0].kwargs["json"]["parameter"]["dts"]
+        assert (parameter["speed"], parameter["pitch"]) == expected
+
+    @pytest.mark.parametrize("control,value", [("speed", 50), ("pitch", 100)])
+    def test_invalid_selector_controls_do_not_submit(self, credentials, control, value):
+        from tools.audio.tts_selector import TTSSelector
+
+        with patch("requests.post") as post:
+            result = TTSSelector().execute(
+                {"text": "Test narration", "preferred_provider": "iflytek", control: value}
+            )
+
+        assert not result.success
+        assert f"selector {control} must be between" in result.error
+        post.assert_not_called()
+
     def test_preferred_provider_reaches_iflytek(self, credentials, tmp_path):
         from tools.audio.tts_selector import TTSSelector
 

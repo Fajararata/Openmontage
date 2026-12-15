@@ -43,7 +43,7 @@ The server rejects a `date` more than 300 seconds from its own clock, so a
 
 ## OpenMontage Usage
 
-Generate with the TTS selector:
+Generate with the TTS selector. A speed of 1.0 and pitch of 0 map to DTS's neutral controls.
 
 ```python
 from tools.audio.tts_selector import TTSSelector
@@ -53,7 +53,8 @@ result = TTSSelector().execute({
     "text": "在纪录片的第一幕，我们回到一九七八年的那个冬天。",
     "voice_id": "x4_mingge",
     "output_path": "projects/my-video/assets/audio/narration.mp3",
-    "speed": 50,
+    "speed": 1.0,
+    "pitch": 0,
 })
 ```
 
@@ -83,12 +84,13 @@ Obtain an account-specific DTS package quote before generating speech.
 
 After a polling or download failure, call `IFlytekTTS().execute(result.data["resume_inputs"])`
 or load the inputs from the task checkpoint. The `task_id` selects query/download
-only, without another `dts_create` call; text and voice are not required.
+only. The checkpoint records the original voice ID when known. Legacy task IDs
+can still be recovered without voice information.
 The failed result retains the task ID even when checkpoint persistence fails.
 Automatic submission retries are disabled. A submission timeout with no returned
 task ID has an unknown outcome: reconcile it before attempting a new synthesis.
 
-## Parameters
+## Direct Provider Parameters
 
 - `voice_id`: iFlytek `vcn`. Defaults to `IFLYTEK_TTS_VCN`. There is no built-in
   default voice — which voices exist depends on what your app is authorized for.

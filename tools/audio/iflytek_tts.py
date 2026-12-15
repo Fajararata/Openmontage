@@ -252,17 +252,9 @@ class IFlytekTTS(BaseTool):
                 ),
             )
 
-        voice_id = inputs.get("voice_id") or os.environ.get(self.DEFAULT_VOICE_ENV)
-        if not voice_id and not inputs.get("task_id"):
-            return ToolResult(
-                success=False,
-                error=(
-                    "No iFlytek voice_id provided. Pass voice_id or set "
-                    f"{self.DEFAULT_VOICE_ENV} in the environment. OpenMontage does not "
-                    "guess a voice, because vcn availability depends on what your app is "
-                    "authorized for."
-                ),
-            )
+        voice_id = inputs.get("voice_id")
+        if not inputs.get("task_id"):
+            voice_id = voice_id or os.environ.get(self.DEFAULT_VOICE_ENV)
 
         start = time.time()
         try:
@@ -289,7 +281,7 @@ class IFlytekTTS(BaseTool):
         app_id: str,
         api_key: str,
         api_secret: str,
-        voice_id: str,
+        voice_id: str | None,
     ) -> ToolResult:
         import requests
 
@@ -306,6 +298,11 @@ class IFlytekTTS(BaseTool):
 
         task_id = inputs.get("task_id")
         if not task_id:
+            if not voice_id:
+                raise ValueError(
+                    "No iFlytek voice_id provided. Pass voice_id or set "
+                    f"{self.DEFAULT_VOICE_ENV} to a voice authorized for your app."
+                )
             if not isinstance(text, str) or not text.strip():
                 raise ValueError("Provide non-empty text or an existing task_id")
             create_response = requests.post(
@@ -320,11 +317,13 @@ class IFlytekTTS(BaseTool):
             if not task_id:
                 raise RuntimeError("iFlytek dts_create succeeded but did not return header.task_id")
 
-        # Keep recovery independent of text, voice selection, and another submission.
+        # Preserve the original voice as metadata without selecting a new one on recovery.
         resume_inputs = {
             "task_id": task_id, "output_path": str(output_path),
             "metadata_path": str(metadata_path), "format": encoding,
         }
+        if voice_id:
+            resume_inputs["voice_id"] = voice_id
         task_path = metadata_path.with_name(metadata_path.name + ".task.json")
         checkpoint_saved = False
         try:

@@ -667,8 +667,6 @@ Doubao Speech 2.0 is billed by character package or usage in Volcengine. OpenMon
    IFLYTEK_TTS_VCN=x4_mingge
    ```
 
-New accounts get a free daily call quota, so this can be tried without a purchase.
-
 #### API Notes
 
 OpenMontage uses the async long-text endpoints:
@@ -716,7 +714,7 @@ As soon as DTS returns a task ID, the tool saves query-only recovery inputs in
 `<metadata_path>.task.json`. If polling or downloading fails, the failed result
 also includes `task_id` and `resume_inputs`, even if saving the checkpoint failed.
 Pass `resume_inputs` to `IFlytekTTS().execute()` to query/download that same task;
-this does not call `dts_create` and does not need text or a voice selection.
+this does not call `dts_create`. The checkpoint records the original voice ID when known. A task ID from an older checkpoint can still be recovered without text or voice metadata.
 Automatic submission retries are disabled. If submission itself times out before
 a task ID is received, its outcome is unknown: reconcile with the service before
 submitting again. Recovery remains subject to the service's seven-day retention.
