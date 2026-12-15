@@ -112,7 +112,11 @@ class SubtitleGen(BaseTool):
             content = self._render_vtt(cues, highlight_style)
             ext = ".vtt"
         elif fmt == "json":
-            content = json.dumps({"cues": cues, "highlight_style": highlight_style}, indent=2)
+            content = json.dumps(
+                {"cues": cues, "highlight_style": highlight_style},
+                indent=2,
+                ensure_ascii=False,
+            )
             ext = ".caption.json"
         else:
             return ToolResult(success=False, error=f"Unknown format: {fmt}")
@@ -199,6 +203,11 @@ class SubtitleGen(BaseTool):
         return "".join(parts)
 
     @staticmethod
+    def _fold_correction_key(text: str) -> str:
+        """Lowercase text for correction lookup without expanding Turkish İ into i + combining dot."""
+        return text.replace("\u0130", "i").lower()
+
+    @staticmethod
     def _apply_corrections(
         segments: list[dict], corrections: dict[str, str]
     ) -> list[dict]:
@@ -208,17 +217,19 @@ class SubtitleGen(BaseTool):
         """
         import copy
 
-        corr = {k.lower(): v for k, v in corrections.items()}
+        corr = {SubtitleGen._fold_correction_key(k): v for k, v in corrections.items()}
         result = copy.deepcopy(segments)
 
         for seg in result:
             words = seg.get("words", [])
             for w in words:
                 raw = w.get("word", "").strip()
-                # Strip punctuation for lookup, preserve it
-                stripped = raw.lower().rstrip(".,!?;:'\"")
+                # Strip punctuation from the original token before case-folding so
+                # length-changing lowercase forms (e.g. Turkish İ -> i\u0307) preserve it.
+                core = raw.rstrip(".,!?;:'\"")
+                trailing = raw[len(core):]
+                stripped = SubtitleGen._fold_correction_key(core)
                 if stripped in corr:
-                    trailing = raw[len(stripped):]
                     w["word"] = corr[stripped] + trailing
             # Also fix segment-level text
             if "text" in seg and words:
