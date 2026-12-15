@@ -52,6 +52,43 @@ def test_multiple_turkish_dotted_i_and_trailing_ellipsis():
     assert corrected[0]["words"][0]["word"] == "İzmir..."
 
 
+def test_decomposed_dotted_i_matches_in_words_and_segments():
+    decomposed = "i\u0307stanbul"
+    segments = [
+        {"text": f"{decomposed}, güzel şehir; cami\u0307.", "start": 0, "end": 1},
+        {
+            "words": [
+                {"word": f"{decomposed},", "start": 1, "end": 1.5},
+                {"word": "cami\u0307.", "start": 1.5, "end": 2.0},
+            ]
+        },
+    ]
+    corrected = SubtitleGen._apply_corrections(
+        segments, {"İstanbul": "İstanbul", "Cami": "Camii"}
+    )
+    assert corrected[0]["text"] == "İstanbul, güzel şehir; Camii."
+    assert corrected[1]["words"][0]["word"] == "İstanbul,"
+    assert corrected[1]["words"][1]["word"] == "Camii."
+
+
+def test_dotless_i_is_not_replaced_by_dotted_i_correction():
+    segments = [
+        {"text": "ıstanbul ve kır ayrı kalmalı.", "start": 0, "end": 1},
+        {
+            "words": [
+                {"word": "ıstanbul", "start": 1, "end": 1.5},
+                {"word": "kır", "start": 1.5, "end": 2.0},
+            ]
+        },
+    ]
+    corrected = SubtitleGen._apply_corrections(
+        segments, {"İstanbul": "İstanbul", "kir": "KIR"}
+    )
+    assert corrected[0]["text"] == "ıstanbul ve kır ayrı kalmalı."
+    assert corrected[1]["words"][0]["word"] == "ıstanbul"
+    assert corrected[1]["words"][1]["word"] == "kır"
+
+
 def test_caption_json_writes_utf8_without_ascii_escaping(tmp_path):
     output = tmp_path / "captions.caption.json"
     result = SubtitleGen().execute({
