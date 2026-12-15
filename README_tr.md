@@ -76,7 +76,7 @@ Başlamanın en kolay yolu masaüstü uygulamamız **[OpenMontage Studio](https:
     <td align="center" valign="top" width="33%"><strong>Doküman anlatımları</strong><video src="https://github.com/user-attachments/assets/e458d5d8-eb90-4547-898c-918d98e74b09" controls></video></td>
   </tr>
   <tr>
-    <td align="center" valign="top" width="33%"><strong>Yapay zeka sunucular</strong><video src="https://github.com/user-attachments/assets/a0e1df6f-b37f-4d12-9fe1-cccdb1bb2c72" controls></video></td>
+    <td align="center" valign="top" width="33%"><strong>Yapay zeka sunucuları</strong><video src="https://github.com/user-attachments/assets/a0e1df6f-b37f-4d12-9fe1-cccdb1bb2c72" controls></video></td>
     <td align="center" valign="top" width="33%"><strong>UGC reklamları</strong><video src="https://github.com/user-attachments/assets/04324bc0-6503-45a9-aa07-68fab4ac241a" controls></video></td>
     <td align="center" valign="top" width="33%"><strong>Kısa animasyonlar</strong><video src="https://github.com/user-attachments/assets/ac2d159a-919f-483a-a6d2-a9244e5103d9" controls></video></td>
   </tr>
