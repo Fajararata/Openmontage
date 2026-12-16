@@ -292,7 +292,7 @@ Gerçek videolar üretmek için ücretli API anahtarlarına ihtiyacınız yok. `
 | **Açık görüntüler** | Archive.org + NASA + Wikimedia Commons | Ücretsiz/açık arşiv görüntüleri, eğitim medyası ve belgesel dokusu |
 | **Ek stok medya** | Pexels + Unsplash + Pixabay | Ücretsiz stok video/görseller (geliştirici anahtarları ücretsiz alınabilir) |
 | **Kompozisyon (React)** | Remotion | React tabanlı render — yay animasyonlu görsel sahneleri, metin kartları, istatistik kartları, grafikler, TikTok tarzı kelime bazlı altyazılar, TalkingHead |
-| **Kompozisyon (HTML/GSAP)** | HyperFrames | HTML/CSS/GSAP render — kinetik tipografi, ürün tanıtımları, lansman videoları, kayıt blokları, web sitesinden videoya, iskeletli SVG karakter animasyonu |
+| **Kompozisyon (HTML/GSAP)** | HyperFrames | HTML/CSS/GSAP render — kinetik tipografi, ürün tanıtımları, lansman videoları, `registry blocks`, web sitesinden videoya, iskeletli SVG karakter animasyonu |
 | **Post-prodüksiyon** | FFmpeg | Kodlama, altyazı gömme, ses miksajı, renk düzenleme |
 | **Altyazılar** | Dahili | Kelime düzeyinde zamanlamalı otomatik altyazılar |
 
@@ -506,7 +506,7 @@ Her araç hangi Katman 3 yeteneklerine dayandığını bildirir. Ajan mevcut ara
 | **Gemini Omni Flash** | Bulut API | Etkileşimli çok modlu video üretimi ve düzenleme |
 | **Runway Gen-4** | Bulut API | Sinematik kalite, Gen-3 Alpha Turbo / Gen-4 Turbo / Gen-4 Aleph |
 | **Google Veo 3.1** | Bulut API | Google GenAI veya fal.ai üzerinden premium sinematik video |
-| **Grok Imagine Video** | Bulut API | Güçlü referans görselli video ve xAI yerel kısa video üretimi |
+| **Grok Imagine Video** | Bulut API | Güçlü referans görselli video ve xAI’ye özgü kısa video üretimi |
 | **Higgsfield** | Bulut API | Karakter tutarlılığı için Soul ID destekli çoklu model orkestratörü |
 | **MiniMax / H3** | Bulut API | Metin, görsel ve referans odaklı H3 iş akışlarıyla uygun maliyetli üretim |
 | **HeyGen** | Bulut API | Çoklu model geçidi |
@@ -612,7 +612,7 @@ Her araç hangi Katman 3 yeteneklerine dayandığını bildirir. Ajan mevcut ara
 | Motor | Tür | Ne Yapar? |
 |-------|-----|-----------|
 | **Remotion** | Yerel (Node.js) | React tabanlı programatik video — yay animasyonlu görsel sahneleri, istatistik gösterimleri, bölüm başlıkları, ana kartlar, TikTok tarzı kelime bazlı altyazılar, sahne geçişleri (fade/slide/wipe/flip), Google Fonts, eğrili ses geçişleri ve TalkingHead avatar kompozisyonu. **Hiç video üretim sağlayıcısı tanımlı değilse ajan durağan görseller üretir ve Remotion bunları tam animasyonlu videoya dönüştürür.** |
-| **HyperFrames** | Yerel (Node.js ≥ 22) | HTML/CSS/GSAP programatik video — kinetik tipografi, ürün tanıtımları, lansman videoları, özel motion graphics, kayıt blokları (veri grafikleri, gren katmanları, shader geçişleri), web sitesinden videoya iş akışları ve iskeletli SVG karakter animasyonu. `npx hyperframes` ile çalışır; monorepo klonlamaya gerek yoktur. |
+| **HyperFrames** | Yerel (Node.js ≥ 22) | HTML/CSS/GSAP programatik video — kinetik tipografi, ürün tanıtımları, lansman videoları, özel motion graphics, `registry blocks` (veri grafikleri, gren katmanları, shader geçişleri), web sitesinden videoya iş akışları ve iskeletli SVG karakter animasyonu. `npx hyperframes` ile çalışır; monorepo klonlamaya gerek yoktur. |
 | **FFmpeg** | Yerel | Temel video birleştirme, kodlama, altyazı gömme, ses birleştirme, renk düzenleme |
 
 Render motoru teklif aşamasında seçilir (`render_runtime`) ve `edit_decisions` boyunca kilitlenir. Motorlar arasında sessiz geçiş yapmak yönetişim ihlalidir — bkz. `skills/core/hyperframes.md`.
