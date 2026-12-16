@@ -74,7 +74,6 @@ def _is_cjk(char: str) -> bool:
         "\U00020000",  # Extension B — rarer Traditional forms live here
         "の",  # Hiragana
         "ス",  # Katakana
-        "한",  # Hangul
         "。",  # CJK punctuation, must stay glued to the preceding word
         "、",
         "？",  # Fullwidth forms
@@ -88,6 +87,11 @@ def test_character_is_recognised_as_cjk(char: str) -> None:
 @pytest.mark.parametrize("char", ["a", "Z", "0", " ", ".", "?", "é", "—"])
 def test_latin_character_is_not_cjk(char: str) -> None:
     assert not _is_cjk(char), f"{char!r} must not count as CJK"
+
+
+def test_hangul_keeps_its_space() -> None:
+    """Korean is written with spaces between words."""
+    assert not _is_cjk("한"), "a Hangul pair must keep its space"
 
 
 def test_range_table_reaches_past_the_basic_plane() -> None:

@@ -70,11 +70,12 @@ interface CaptionPage {
 }
 
 // Scripts written without inter-word spaces: Han ideographs (including the
-// Extension blocks that carry rarer Traditional forms), kana, Hangul, and the
-// CJK punctuation / fullwidth blocks — the latter matter because a closing
-// mark like "。" must stay glued to the word it follows.
+// Extension blocks that carry rarer Traditional forms), kana, and the CJK
+// punctuation / fullwidth blocks — the latter matter because a closing mark
+// like "。" must stay glued to the word it follows. Hangul is deliberately
+// absent: Korean is written with spaces between words.
 const CJK_CHARACTER =
-  /^(?:[\u3000-\u303F\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]|[\u{20000}-\u{2FA1F}])$/u;
+  /^(?:[\u3000-\u303F\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]|[\u{20000}-\u{2FA1F}])$/u;
 
 // Array.from splits by code point, so an Extension B ideograph is compared as
 // one character rather than as half of a surrogate pair.
