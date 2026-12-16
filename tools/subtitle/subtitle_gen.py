@@ -8,8 +8,9 @@ the standard library.
 from __future__ import annotations
 
 import json
-from html import escape
+import math
 import time
+from html import escape
 from pathlib import Path
 from typing import Any
 
@@ -24,60 +25,9 @@ from tools.base_tool import (
 )
 
 
-# Scripts written without inter-word spaces. Han ideographs (including the
-# Extension blocks that carry rarer Traditional forms), kana, Hangul, and the
-# CJK punctuation / fullwidth blocks — the latter matter because a closing
-# mark like "。" must stay glued to the word it follows.
-_CJK_RANGES: tuple[tuple[int, int], ...] = (
-    (0x3000, 0x303F),    # CJK symbols and punctuation
-    (0x3040, 0x30FF),    # Hiragana, Katakana
-    (0x3400, 0x4DBF),    # CJK Unified Ideographs Extension A
-    (0x4E00, 0x9FFF),    # CJK Unified Ideographs
-    (0xAC00, 0xD7AF),    # Hangul syllables
-    (0xF900, 0xFAFF),    # CJK Compatibility Ideographs
-    (0xFF00, 0xFFEF),    # Fullwidth and halfwidth forms
-    (0x20000, 0x2FA1F),  # CJK Unified Ideographs Extension B and later
-)
-
-
-def _is_cjk(char: str) -> bool:
-    code = ord(char)
-    return any(low <= code <= high for low, high in _CJK_RANGES)
-
-
-def join_caption_tokens(
-    tokens: list[str], rendered: list[str] | None = None
-) -> str:
-    """Join caption tokens the way each script actually writes them.
-
-    Whisper emits one token per word, and joining them with a space is right
-    for space-delimited languages but wrong for CJK, where it puts a gap
-    between every character. The space is dropped only when *both* sides are
-    CJK, so mixed text such as "使用 OpenMontage 製作" keeps the space that
-    separates the scripts.
-
-    ``rendered`` supplies substitute forms to emit — a karaoke highlighter
-    passes ``<b>word</b>`` — while spacing is still decided from the plain
-    tokens.
-    """
-    out = tokens if rendered is None else rendered
-    if not tokens:
-        return ""
-    result = out[0]
-    for i in range(1, len(tokens)):
-        previous, current = tokens[i - 1], tokens[i]
-        glue = (
-            ""
-            if previous and current and _is_cjk(previous[-1]) and _is_cjk(current[0])
-            else " "
-        )
-        result += glue + out[i]
-    return result
-
-
 class SubtitleGen(BaseTool):
     name = "subtitle_gen"
-    version = "0.1.0"
+    version = "0.1.1"
     tier = ToolTier.CORE
     capability = "subtitle"
     provider = "openmontage"
@@ -97,7 +47,7 @@ class SubtitleGen(BaseTool):
         "properties": {
             "segments": {
                 "type": "array",
-                "description": "Transcript segments from transcriber (with words and timestamps)",
+                "description": "Transcript segments with word or sentence timestamps in seconds; accepts start/end and Doubao startTime/endTime.",
             },
             "format": {
                 "type": "string",
@@ -125,14 +75,20 @@ class SubtitleGen(BaseTool):
     }
 
     resource_profile = ResourceProfile(cpu_cores=1, ram_mb=128, vram_mb=0, disk_mb=10)
-    idempotency_key_fields = ["segments", "format", "max_words_per_cue"]
+    idempotency_key_fields = [
+        "segments", "format", "max_chars_per_line", "max_words_per_cue",
+        "highlight_style", "corrections",
+    ]
     side_effects = ["writes subtitle file to output_path"]
     user_visible_verification = [
         "Play video with generated subtitles and verify timing",
     ]
 
     def execute(self, inputs: dict[str, Any]) -> ToolResult:
-        segments = inputs["segments"]
+        try:
+            segments = self._normalize_timestamps(inputs["segments"])
+        except ValueError as exc:
+            return ToolResult(success=False, error=str(exc))
         fmt = inputs.get("format", "srt")
         max_words = inputs.get("max_words_per_cue", 8)
         max_chars = inputs.get("max_chars_per_line", 42)
@@ -181,6 +137,74 @@ class SubtitleGen(BaseTool):
         )
 
     @staticmethod
+    def _normalize_timestamps(segments: list[dict]) -> list[dict]:
+        """Accept canonical and Doubao timestamps, both in seconds, without mutation."""
+        def normalize(item: dict, location: str) -> dict:
+            result = dict(item)
+            # Prefer a complete canonical pair; never guess missing timing.
+            if "start" in item and "end" in item:
+                start, end = item["start"], item["end"]
+            elif "startTime" in item and "endTime" in item:
+                start, end = item["startTime"], item["endTime"]
+            else:
+                raise ValueError(f"Missing timestamps at {location}: expected start/end or startTime/endTime")
+            if any(isinstance(t, bool) or not isinstance(t, (int, float))
+                   or not math.isfinite(t) for t in (start, end)):
+                raise ValueError(f"Invalid timestamps at {location}: expected finite numbers in seconds")
+            if start < 0 or end < start:
+                raise ValueError(f"Invalid timestamp range at {location}: expected 0 <= start <= end")
+            result.update(start=start, end=end)
+            return result
+
+        normalized = []
+        for index, segment in enumerate(segments):
+            words = segment.get("words", [])
+            if words:
+                result = dict(segment)
+                result["words"] = [normalize(word, f"segments[{index}].words[{wi}]")
+                                   for wi, word in enumerate(words)]
+            elif "text" in segment:
+                result = normalize(segment, f"segments[{index}]")
+            else:
+                result = dict(segment)
+            normalized.append(result)
+        return normalized
+
+    @staticmethod
+    def _join_tokens(tokens: list[str], rendered: list[str] | None = None) -> str:
+        """Join Chinese and Japanese tokens without spaces; Latin and Korean keep theirs.
+
+        Optional rendered tokens allow karaoke markup without changing spacing.
+        """
+        def chinese_boundary(char: str) -> bool:
+            return ("\u3400" <= char <= "\u9fff" or "\U00020000" <= char <= "\U000323af"
+                    or char in "，。！？；：、（）【】《》「」『』")
+
+        def kana_boundary(left: str, right: str) -> bool:
+            # Kana joins only kana here (Han is handled above), so kana next to
+            # Korean or Latin words keeps its space.
+            return all("\u3040" <= c <= "\u30ff" for c in (left, right))
+
+        parts = []
+        previous = ""
+        for token, display in zip(tokens, rendered if rendered is not None else tokens):
+            token = token.strip()
+            if not token:
+                continue
+            # Standalone quotes attach inward. The outer spacing follows the adjacent text.
+            if previous and not (
+                chinese_boundary(previous[-1])
+                or chinese_boundary(token[0])
+                or kana_boundary(previous[-1], token[0])
+                or previous in ("“", "‘")
+                or token in ("”", "’")
+            ):
+                parts.append(" ")
+            parts.append(display.strip())
+            previous = token
+        return "".join(parts)
+
+    @staticmethod
     def _apply_corrections(
         segments: list[dict], corrections: dict[str, str]
     ) -> list[dict]:
@@ -204,7 +228,7 @@ class SubtitleGen(BaseTool):
                     w["word"] = corr[stripped] + trailing
             # Also fix segment-level text
             if "text" in seg and words:
-                seg["text"] = join_caption_tokens([w["word"] for w in words])
+                seg["text"] = SubtitleGen._join_tokens([w["word"] for w in words])
             elif "text" in seg:
                 for wrong, right in corr.items():
                     import re as _re
@@ -242,12 +266,9 @@ class SubtitleGen(BaseTool):
         buf: list[dict] = []
         buf_text = ""
 
-        def buffer_text(entries: list[dict]) -> str:
-            return join_caption_tokens([e["word"].strip() for e in entries])
-
         for w in all_words:
             word_text = w["word"].strip()
-            candidate = buffer_text(buf + [w])
+            candidate = self._join_tokens([b["word"] for b in buf] + [word_text])
 
             if buf and (len(buf) >= max_words or len(candidate) > max_chars):
                 cues.append({
@@ -264,7 +285,7 @@ class SubtitleGen(BaseTool):
                 buf_text = ""
 
             buf.append(w)
-            buf_text = buffer_text(buf)
+            buf_text = self._join_tokens([b["word"] for b in buf])
 
         # Flush remaining
         if buf:
@@ -310,12 +331,13 @@ class SubtitleGen(BaseTool):
                     lines.append(
                         f"{self._ts_srt(word_info['start'])} --> {self._ts_srt(word_info['end'])}"
                     )
-                    plain = [w["word"] for w in words]
-                    parts = [
-                        f"<b>{word}</b>" if wj == wi else word
-                        for wj, word in enumerate(plain)
-                    ]
-                    lines.append(join_caption_tokens(plain, parts))
+                    parts = []
+                    for wj, w in enumerate(words):
+                        if wj == wi:
+                            parts.append(f"<b>{w['word']}</b>")
+                        else:
+                            parts.append(w["word"])
+                    lines.append(self._join_tokens([w["word"] for w in words], parts))
                     lines.append("")
         else:
             for cue in cues:
@@ -347,12 +369,13 @@ class SubtitleGen(BaseTool):
                     lines.append(
                         f"{self._ts_vtt(word_info['start'])} --> {self._ts_vtt(word_info['end'])}"
                     )
-                    plain = [w["word"] for w in words]
-                    parts = [
-                        f"<b>{escape(word, quote=False)}</b>" if wj == wi else escape(word, quote=False)
-                        for wj, word in enumerate(plain)
-                    ]
-                    lines.append(join_caption_tokens(plain, parts))
+                    parts = []
+                    for wj, w in enumerate(words):
+                        if wj == wi:
+                            parts.append(f"<b>{escape(w['word'], quote=False)}</b>")
+                        else:
+                            parts.append(escape(w["word"], quote=False))
+                    lines.append(self._join_tokens([w["word"] for w in words], parts))
                     lines.append("")
         else:
             for cue in cues:
