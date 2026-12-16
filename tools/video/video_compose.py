@@ -2989,10 +2989,28 @@ class VideoCompose(BaseTool):
                 bg = colors["background"]
                 resolved["back_color"] = bg
 
-        # Layer 2: edit_decisions subtitle style
+        # Layer 2: edit_decisions subtitle style.
+        # The edit_decisions schema defines `subtitles.style` as a display-style
+        # string ("sentence", "word-by-word", "karaoke") and puts the ASS-relevant
+        # values in flat sibling fields (font, font_size, color, outline_color,
+        # background, position). Older callers pass `style` as a dict of ASS
+        # keys; accept both instead of crashing on the schema-valid form.
         if edit_decisions:
-            ed_style = edit_decisions.get("subtitles", {}).get("style", {})
-            for k, v in ed_style.items():
+            subs = edit_decisions.get("subtitles") or {}
+            ed_style = subs.get("style")
+            if isinstance(ed_style, dict):
+                for k, v in ed_style.items():
+                    if v is not None:
+                        resolved[k] = v
+            flat = {
+                "font": subs.get("font"),
+                "font_size": subs.get("font_size"),
+                "primary_color": subs.get("color"),
+                "outline_color": subs.get("outline_color"),
+                "back_color": subs.get("background"),
+                "alignment": {"bottom-center": 2, "center": 5, "top-center": 8}.get(subs.get("position")),
+            }
+            for k, v in flat.items():
                 if v is not None:
                     resolved[k] = v
 
