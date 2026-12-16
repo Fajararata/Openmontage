@@ -75,6 +75,14 @@ def test_the_kpi_change_follows_the_locale() -> None:
     assert _format('[0.25, -12, 1234.5].map((n) => f.formatKpiChange(n, "de"))') == ["0,25", "12,0", "1.234,5"]
 
 
+def test_long_kpi_decimals_have_the_same_limit_with_a_locale() -> None:
+    numbers = [100 / 3, -100 / 3, 0.1 + 0.2, 1 / 30_000, 0.0004]
+    value = f'{json.dumps(numbers)}.map((n) => f.formatKpiValue(n, 0.9999999999999998, "es"))'
+    assert _format(value) == ["33,3333", "-33,3333", "0,3", "0,00003333", "0,0004"]
+    change = f'{json.dumps(numbers)}.map((n) => f.formatKpiChange(n, "es"))'
+    assert _format(change) == ["33,3333", "33,3333", "0,3", "0,00003333", "0,0004"]
+
+
 def test_axis_ticks_have_one_decimal_at_most_and_years_are_not_grouped() -> None:
     assert _format('[0, 0.308, 2000.0000000000002, 12320].map((n) => f.formatLocaleTick(n, "de"))') == [
         "0", "0,3", "2.000", "12.320",
