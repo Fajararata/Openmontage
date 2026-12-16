@@ -603,6 +603,15 @@ class AudioMixer(BaseTool):
         for i, track in enumerate(all_tracks):
             input_args.extend(["-i", track["path"]])
             filters = self._track_filters(track)
+            if target is not None:
+                # When one stream ends before the others, FFmpeg can drop the
+                # rest of the ducked music at random. Keep every track open
+                # with silence; only the final atrim ends the mix.
+                filters.append("apad")
+                # On a track with no samples, apad emits frames with a missing
+                # timestamp, or a huge negative one after adelay. atrim never
+                # ends those and the other tracks go silent: number them.
+                filters.append("asetpts='if(gte(PTS,0),PTS,N/SR/TB)'")
 
             if filters:
                 filter_chain = ",".join(filters)
@@ -634,14 +643,7 @@ class AudioMixer(BaseTool):
                 )
             else:
                 filter_parts.append(f"[a{speech_indices[0]}]acopy[speech_all]")
-            if target is not None:
-                filter_parts.append("[speech_all]asplit=2[speech_key_raw][speech_out]")
-                filter_parts.append(
-                    f"[speech_key_raw]apad=whole_dur={target},"
-                    f"atrim=duration={target},asetpts=PTS-STARTPTS[speech_key]"
-                )
-            else:
-                filter_parts.append("[speech_all]asplit=2[speech_key][speech_out]")
+            filter_parts.append("[speech_all]asplit=2[speech_key][speech_out]")
 
             # Mix music tracks together
             music_start = len(speech_tracks)
@@ -703,7 +705,7 @@ class AudioMixer(BaseTool):
         premix_label = "premix"
         if target is not None:
             filter_parts.append(
-                f"[premix]apad=whole_dur={target},atrim=duration={target},"
+                f"[premix]apad,atrim=duration={target},"
                 "asetpts=PTS-STARTPTS[premix_duration]"
             )
             premix_label = "premix_duration"
