@@ -530,7 +530,10 @@ class VideoCompose(BaseTool):
         inputs["subtitle_style"] = resolved_sub_style
 
         ed_subs = edit_decisions.get("subtitles", {})
-        if ed_subs.get("source") and not subtitle_path:
+        # Honour subtitles.enabled like the render paths do: a subtitle file can
+        # be listed (e.g. as a sidecar for platform closed captions) without
+        # being burned in. An explicit subtitle_path input still burns.
+        if ed_subs.get("source") and not subtitle_path and ed_subs.get("enabled", True) is not False:
             subtitle_path = ed_subs["source"]
 
         temp_dir = output_path.parent / ".compose_tmp"

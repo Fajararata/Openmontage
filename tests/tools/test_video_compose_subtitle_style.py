@@ -42,3 +42,41 @@ def test_explicit_style_still_wins():
     ed = {"subtitles": {"style": "sentence", "font": "Montserrat"}}
     r = VideoCompose._resolve_subtitle_style({"font": "Roboto"}, ed, None)
     assert r["font"] == "Roboto"
+
+
+def _burned_paths(monkeypatch, tmp_path, subtitles):
+    """Run _compose with run_command stubbed; return the ffmpeg -vf args used."""
+    import shutil
+    from pathlib import Path as _P
+
+    src = tmp_path / "in.mp4"
+    src.write_bytes(b"")
+    srt = tmp_path / "subs.srt"
+    srt.write_text("1\n00:00:00,000 --> 00:00:01,000\nhi\n", encoding="utf-8")
+    calls = []
+
+    tool = VideoCompose()
+
+    def fake_run(cmd, *a, **k):
+        calls.append(cmd)
+        out = _P(cmd[-1])
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(b"x")
+
+    monkeypatch.setattr(tool, "run_command", fake_run)
+    monkeypatch.setattr(tool, "_has_audio_stream", lambda p: True)
+    ed = {"version": "1.0", "render_runtime": "ffmpeg",
+          "cuts": [{"id": "c1", "source": str(src), "in_seconds": 0, "out_seconds": 1}],
+          "subtitles": dict(subtitles, source=str(srt))}
+    tool._compose({"edit_decisions": ed, "output_path": str(tmp_path / "out.mp4")})
+    return [" ".join(map(str, c)) for c in calls]
+
+
+def test_compose_does_not_burn_when_subtitles_disabled(tmp_path, monkeypatch):
+    cmds = _burned_paths(monkeypatch, tmp_path, {"enabled": False})
+    assert not any("subtitles=" in c for c in cmds)
+
+
+def test_compose_burns_when_subtitles_enabled(tmp_path, monkeypatch):
+    cmds = _burned_paths(monkeypatch, tmp_path, {"enabled": True})
+    assert any("subtitles=" in c for c in cmds)
