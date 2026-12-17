@@ -1,0 +1,6 @@
+element,s01_source,s12_reference,s01_repair,continuity,status
+thread,"one wine-red line ending on dorsal hand","one wine-red line ending at wrist joint","new wine-red endpoint reaches wrist-joint line in frames 0, 48, and 96","placement corrected; single-socket read still blocked by extra hand hole","PARTIAL"
+wrist_socket,"correct wrist socket not used as endpoint","thread enters one wrist-joint socket proximal to hand","wrist-line endpoint is stable, but a second dark dorsal-hand socket cue remains","placement continuous; socket grammar not continuous","PARTIAL"
+hand_hole,"dark dorsal-hand hole present","clear dorsal hand with no competing socket","secondary dark hand hole remains visible in frames 0, 48, and 96","extra surface feature","FAIL"
+wardrobe,"beige robe and wine-red drape","same beige robe and wine-red drape","not altered in supplied crop","continuous in supplied stills","SELF-CHECK OK"
+wooden_hand,"carved wooden hand and articulated seams","same carved wooden construction","material and seam language retained; local surface topology altered by residual hole","body design continuous; local topology not continuous","PARTIAL"

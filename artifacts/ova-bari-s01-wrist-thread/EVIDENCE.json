@@ -1,0 +1,55 @@
+{
+  "task_id": "ova-bari-s01-wrist-thread",
+  "seat": "design",
+  "gate_scope": ["G5c", "G5d"],
+  "assessment_type": "SELF-CHECK",
+  "pass_issued": false,
+  "inputs": [
+    "projects/ova-bari-final-polish/assets/images/shot-verify/s01_in_0000.jpg",
+    "projects/ova-bari-final-polish/assets/images/shot-verify/s12_in_1381.jpg",
+    "projects/ova-bari-final-polish/assets/images/s01-repair/qc/f0000_wrist.png",
+    "projects/ova-bari-final-polish/assets/images/s01-repair/qc/f0048_wrist.png",
+    "projects/ova-bari-final-polish/assets/images/s01-repair/qc/f0096_wrist.png",
+    "projects/ova-bari-final-polish/assets/images/s01-repair/f0000.jpg",
+    "projects/ova-bari-final-polish/assets/images/s01-repair/f0048.jpg",
+    "projects/ova-bari-final-polish/assets/images/s01-repair/f0096.jpg"
+  ],
+  "continuity": {
+    "thread": {
+      "endpoint_at_wrist_joint_line": true,
+      "continuous": false,
+      "finding": "The repaired endpoint reaches the wrist-joint line in frames 0, 48, and 96, but the competing dorsal-hand hole prevents a single unambiguous attachment read."
+    },
+    "wrist_socket": {
+      "placement_matches_reference_zone": true,
+      "single_socket_grammar_continuous": false,
+      "continuous": false,
+      "finding": "Shot 12 shows one wrist socket. The repair adds a stable wrist-line endpoint but retains a separate dark dorsal-hand socket cue."
+    },
+    "hand_hole": {
+      "removed": false,
+      "finding": "A separate dark dorsal-hand hole remains visible in the inspected frame 0, 48, and 96 crops."
+    },
+    "wardrobe": {
+      "continuous_in_supplied_stills": true,
+      "finding": "Beige robe, broad sleeve, and wine-red drape remain consistent."
+    },
+    "wooden_hand": {
+      "material_and_construction_continuous": true,
+      "local_surface_topology_continuous": false,
+      "finding": "Carving and articulation remain consistent, but the residual dorsal-hand hole alters the hand surface."
+    }
+  },
+  "hero_prop_reason_present": true,
+  "visible_logos_observed": false,
+  "rights_clearance": "UNVERIFIED",
+  "gate_status": {
+    "G5c": "NOT_READY",
+    "G5d": "SELF_CHECK_OK_WARDROBE_CLEARANCE_UNVERIFIED",
+    "combined": "HOLD"
+  },
+  "required_correction": "Remove the residual dorsal-hand hole across frames 0–96 while preserving one stable wine-red wrist endpoint.",
+  "worklog_row": "UNAVAILABLE",
+  "independent_verification_required": true,
+  "mp4_created": false
+}

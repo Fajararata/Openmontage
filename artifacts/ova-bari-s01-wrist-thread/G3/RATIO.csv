@@ -1,0 +1,3 @@
+scene,shot,key_source,contrast_ratio,measurement_basis,thread_value_reference,current_thread_value,status
+courtroom,S01,"warm courtroom tungsten practical bank, camera-right/front",UNVERIFIED,"stills supplied without exposure chart or linear-light measurement","shot 12 core RGB approx 50-53/3-5/2-3","repair RGB approx 110-112/49-50/60-62","HOLD: repair thread too bright/magenta"
+courtroom,S12,"warm courtroom tungsten practical bank, camera-right/front",UNVERIFIED,"continuity-reference stills only","deep oxblood/near-black red","reference","REFERENCE ONLY"

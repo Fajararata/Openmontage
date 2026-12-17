@@ -1,0 +1,47 @@
+{
+  "task_id": "ova-bari-s01-wrist-thread",
+  "gate": "G3",
+  "seat": "cinematography",
+  "engine": "cursor",
+  "verdict": "FAIL",
+  "verdict_scope": "SELF-CHECK - not PASS; current repair only",
+  "summary": "G3 remains on hold. Line weight is compatible, but socket placement, legacy-hole cleanup, hue/value, and hair/ear occlusion do not match shot 12.",
+  "artifacts": [
+    "artifacts/ova-bari-s01-wrist-thread/G3/LOOKBOOK.md",
+    "artifacts/ova-bari-s01-wrist-thread/G3/SHOT-LIST.csv",
+    "artifacts/ova-bari-s01-wrist-thread/G3/LUT-REPORT.md",
+    "artifacts/ova-bari-s01-wrist-thread/G3/LIGHTING-PLOT.md",
+    "artifacts/ova-bari-s01-wrist-thread/G3/RATIO.csv",
+    "artifacts/ova-bari-s01-wrist-thread/EVIDENCE-cameraman.md"
+  ],
+  "rows": [
+    {
+      "criterion": "G3-01 single socket centered on the wrist articulation seam",
+      "command": "python3 Pillow/Numpy geometry measurement over s01 source and repair stills; compare repair_s01_thread.py fixed socket offset",
+      "output_hash": "74f8f6ccfc326a2529b7d21b1e4ee7020b0f253e50d06a05db8ad2d14d255b86",
+      "verdict": "FAIL",
+      "result": "Legacy holes 652,874 / 654,865 / 654,824; replacement sockets 630,850 / 632,841 / 632,800. Residual hand-hole cue remains in every clean-low and wrist crop."
+    },
+    {
+      "criterion": "G3-02 thread line weight and shot-12 hue/value match",
+      "command": "python3 Pillow/Numpy clear-air line sampling on f0000/f0048/f0096 and s12_in/s12_mid/s12_out",
+      "output_hash": "4abc7d1970fc6754a04759300869f7c11b58c416873f8eef1b04654ad32febcb",
+      "verdict": "FAIL",
+      "result": "Weight is compatible at 3 px versus shot 12 approximately 2-3 px; repair RGB approximately 110-112/49-50/60-62 is materially brighter and more magenta than shot 12 core approximately 50-53/3-5/2-3."
+    },
+    {
+      "criterion": "G3-03 depth-aware occlusion and invisible optical integration",
+      "command": "shasum -a 256 projects/ova-bari-final-polish/assets/images/s01-repair/qc/f0000_head.png projects/ova-bari-final-polish/assets/images/s01-repair/qc/f0048_head.png projects/ova-bari-final-polish/assets/images/s01-repair/qc/f0096_head.png",
+      "output_hash": "fd9fb5499237c1fd2f7998a5e15104a96bce8c3e76beb253ede203a48264aef3",
+      "verdict": "FAIL",
+      "result": "Continuous vertical overlay remains visible across hair and ear; added socket is undersized and the old dark hand-hole residue remains."
+    },
+    {
+      "criterion": "G3-04 focal, shutter, LUT, and numerical lighting metadata",
+      "command": "shasum -a 256 artifacts/ova-bari-s01-wrist-thread/G3/SHOT-LIST.csv artifacts/ova-bari-s01-wrist-thread/G3/LUT-REPORT.md artifacts/ova-bari-s01-wrist-thread/G3/RATIO.csv",
+      "output_hash": "ec0302d568b4a99ad5a4ca705739f90d6b976e6d3165c0b38fa97cf89065a0ce",
+      "verdict": "UNVERIFIED",
+      "result": "The supplied stills do not establish focal length, stop, shutter, ACEScct/show-LUT provenance, or a numerical key-to-fill ratio; no unsupported number is claimed."
+    }
+  ]
+}
