@@ -21,20 +21,23 @@ Repair stills live under `projects/ova-bari-final-polish/assets/images/s01-repai
 | G0.5 rights | **OPEN** (publish closed) |
 | This work sits in | **G11 QC remediation** with **user-approved G8 exception** for shot 01 still/plate repair only (no new cut grammar) |
 
-**Unblocked (this task):** — updated 2026-12-17 studio-director escalation (`ROUTING-studio-director.md`)
+**Unblocked (this task):** — **none** — updated 2026-12-17 studio-director HOLD (`ROUTING-studio-director.md`; design paint smear STOP)
 
 | Seat | Status |
 |------|--------|
-| **design-director** | **RUN NOW** — `HANDOFF-design-director.md`; choose post-script repair modality + acceptance overlay after engineering second-FAIL on criteria 2/3/5. |
-| **engineering-lead** | **STOP / BLOCKED** — two repair attempts in `BUILD-LOG.md`; criteria 2, 3, 5 second-FAIL; **no third script iteration** without waiver. |
-| **cameraman** (ORCH-C) | **HOLD** — `EVIDENCE-cameraman.md` frozen; clarify only if design-director asks. |
-| **design** (G5c/d) | **BLOCKED** until design-director publishes `DESIGN-REPAIR-PLAN.md`. |
-| **production** (G5e) | **IN FLIGHT** elsewhere — recheck running; **do not spawn a second production seat**. |
-| **editorial** | **BLOCKED** — criteria 2–5 not met; mp4 splice (criterion 6) still deferred. |
-| **colour-finishing** | **BLOCKED** — after editorial splice / G10 path if needed. |
+| **Human plate painter** (external) | **HOLD — preferred unblock** — full raster editor; seam-aware grain + wrist socket on frames 0/48/96 from `shot-verify` or `source-plates/`; see `DESIGN-REPAIR-PLAN.md` §6. **Or** hold repair entirely (user choice). |
+| **engineering-lead** | **BLOCKED** — second-FAIL stop in `BUILD-LOG.md`; **no third script iteration**. |
+| **design** (G5c/d) | **STOPPED** — one authorized paint pass FAIL (smear); **no second paint loop** (`BUILD-LOG-design.md`). |
+| **design-director** | **HOLD** — local/automated modality exhausted; human painter HANDOFF only if user assigns external paint. |
+| **cameraman** (ORCH-C) | **HOLD** — `EVIDENCE-cameraman.md` frozen; camera-left rail wrist, anatomically right arm; no retarget. |
+| **production** (G5e) | **IN FLIGHT** elsewhere — do not spawn a second production seat. |
+| **editorial** | **BLOCKED** — criteria 2–5 FAIL; mp4 splice (criterion 6) deferred. |
+| **colour-finishing** | **BLOCKED** — downstream of editorial. |
 | **music-sound** | **OUT OF SCOPE** — no audio touch. |
-| **director / showrunner G8** | **Not unblocked** — formal G8 false; exception is shot-01 still repair only. |
-| **quality-inspector** | **May run** (parent) — `BUILD-LOG.md` exists; expect FAIL on 2/3/5; not duplicated from studio-director. |
+| **V6 / Seedance** | **Paused** — repair + credits gate. |
+| **publication / G0.5** | **Closed**. |
+| **director / showrunner G8** | **Not unblocked** — formal G8 **false**; exception was shot-01 still repair only. |
+| **quality-inspector** | **Not spawned** from studio-director; parent may run; `QI-VERDICT.md` missing; expect FAIL 2/3/5 until human plates. |
 
 Hollywood macro: watchable polish assumed upstream; **active lane = G11 QC remediation** with user-approved **G8 exception** (still/plate only). **G0.5 OPEN** → publication closed. **G12** closed until G0.5 + evidence chain.
 
