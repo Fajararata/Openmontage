@@ -8,3 +8,4 @@
 | 2026-12-17T15:20:00Z | ova-bari-video-finishing | studio-director | Intake-only re-route: five-stage held at G0/G0.5; gate table returned; swarm/video-edit/colour/cameraman denied; next=author G0+G0.5 via HANDOFF-showrunner.md |
 | 2026-12-17T15:53:00Z | ova-bari-video-finishing | studio-director | Skill stack classified (video-finishing/video-edit/swarm/autopilot/agents/video-director); MV gate lead showrunner; deferred Magnific pipeline in BRIEF; finishing held |
 | 2026-12-17T16:02:00Z | ova-bari-video-finishing | studio-director | Stack +/executing-plans: orchestrator agent landed (plan boxes stale); swarm/video-edit/finishing-orchestrator denied; G0/G0.5 BLOCKED; ROUTING-studio-director.md; next=author G0+G0.5 |
+| 2026-12-17T16:10:00Z | ova-bari-video-finishing | studio-director | Author: all production agents +/using-superpowers; full mesh DENIED; G0/G0.5 BLOCKED; only showrunner intake + optional s01 plate painter; ROUTING updated; next=author G0+G0.5 |
