@@ -1117,7 +1117,692 @@ class TestMonotonicPollingResilience:
         assert result.data["resume_job"]["task_id"] == TASK_ID
 
 
+class TestPrecisionV1Mode:
+    def test_contract_file_pins_verified_precision_v1_schema(self):
+        contract = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
+        v1 = contract["image_precision_v1"]
+        assert v1["mode"] == "precision_v1"
+        assert v1["call"] == {"method": "POST", "path": "/v1/ai/image-upscaler-precision"}
+        assert v1["poll"] == {
+            "method": "GET",
+            "path": "/v1/ai/image-upscaler-precision/{task_id}",
+        }
+        assert "docs.magnific.com" in v1["source"]
+        assert v1["verified_on"] == "2026-12-17"
 
+        schema = v1["input_schema"]
+        assert schema["additionalProperties"] is False
+        assert schema["required"] == ["image"]
+        props = schema["properties"]
+        assert set(props) == {
+            "image",
+            "webhook_url",
+            "sharpen",
+            "smart_grain",
+            "ultra_detail",
+            "filter_nsfw",
+        }
+        assert props["sharpen"]["default"] == 50
+        assert props["smart_grain"]["default"] == 7
+        assert props["ultra_detail"]["default"] == 30
+        assert props["filter_nsfw"]["default"] is False
+        # Response schema pinned for async task envelope
+        resp_schema = v1["response_schema"]
+        assert resp_schema["required"] == ["data"]
+        assert set(resp_schema["properties"]["data"]["required"]) == {
+            "task_id",
+            "status",
+            "generated",
+        }
+
+    def test_precision_v1_local_file_submit_poll_and_download(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        src = tmp_path / "logo.png"
+        raw_bytes = b"\x89PNG\r\n\x1a\nlogo-bytes"
+        src.write_bytes(raw_bytes)
+        out = tmp_path / "logo_v1.png"
+
+        fake_http.add("POST", "/v1/ai/image-upscaler-precision", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler-precision/{TASK_ID}",
+            _task_envelope("IN_PROGRESS"),
+            _task_envelope("COMPLETED", generated=[CDN_URL]),
+        )
+        fake_http.add(
+            "GET",
+            CDN_URL,
+            FakeResponse(
+                200,
+                content=b"\x89PNGprecision-v1-output",
+                headers={"Content-Type": "image/png"},
+            ),
+        )
+
+        result = MagnificImageUpscale().execute(
+            {
+                "input_path": str(src),
+                "output_path": str(out),
+                "mode": "precision_v1",
+                "sharpen": 65,
+                "smart_grain": 10,
+                "ultra_detail": 40,
+                "filter_nsfw": True,
+                "provider_params": {"webhook_url": "https://hooks.example.com/v1"},
+            }
+        )
+
+        assert result.success, result.error
+        assert result.cost_usd is None
+        assert result.model == "magnific:precision_v1"
+        assert out.read_bytes() == b"\x89PNGprecision-v1-output"
+        assert result.data["mode"] == "precision_v1"
+        assert result.data["task_id"] == TASK_ID
+        assert result.data["cost_status"] == "unquoted"
+
+        posts = fake_http.by("POST", "/v1/ai/image-upscaler-precision")
+        assert len(posts) == 1
+        assert posts[0]["url"] == "https://api.magnific.com/v1/ai/image-upscaler-precision"
+        assert posts[0]["headers"]["x-magnific-api-key"] == "mag-test-key"
+        assert posts[0]["json"] == {
+            "image": base64.b64encode(raw_bytes).decode("ascii"),
+            "sharpen": 65,
+            "smart_grain": 10,
+            "ultra_detail": 40,
+            "filter_nsfw": True,
+            "webhook_url": "https://hooks.example.com/v1",
+        }
+        polls = fake_http.by("GET", f"/v1/ai/image-upscaler-precision/{TASK_ID}")
+        assert len(polls) == 2
+
+    def test_precision_v1_accepts_https_input_url_and_top_level_webhook_url(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        out = tmp_path / "ui_v1.png"
+        fake_http.add("POST", "/v1/ai/image-upscaler-precision", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler-precision/{TASK_ID}",
+            _task_envelope("COMPLETED", generated=[CDN_URL]),
+        )
+        fake_http.add(
+            "GET",
+            CDN_URL,
+            FakeResponse(200, content=b"\x89PNGurl-v1", headers={"Content-Type": "image/png"}),
+        )
+
+        result = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/ui-screenshot.png",
+                "output_path": str(out),
+                "mode": "precision_v1",
+                "sharpen": 50,
+                "webhook_url": "https://hooks.example.com/top-level",
+            }
+        )
+
+        assert result.success, result.error
+        assert out.read_bytes() == b"\x89PNGurl-v1"
+        posts = fake_http.by("POST", "/v1/ai/image-upscaler-precision")
+        assert len(posts) == 1
+        assert posts[0]["json"] == {
+            "image": "https://assets.example.com/ui-screenshot.png",
+            "sharpen": 50,
+            "webhook_url": "https://hooks.example.com/top-level",
+        }
+
+
+class TestPrecisionV2Mode:
+    def test_contract_file_pins_verified_precision_v2_schema(self):
+        contract = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
+        v2 = contract["image_precision_v2"]
+        assert v2["mode"] == "precision_v2"
+        assert v2["call"] == {
+            "method": "POST",
+            "path": "/v1/ai/image-upscaler-precision-v2",
+        }
+        assert v2["poll"] == {
+            "method": "GET",
+            "path": "/v1/ai/image-upscaler-precision-v2/{task_id}",
+        }
+        assert "docs.magnific.com" in v2["source"]
+        assert v2["verified_on"] == "2026-12-17"
+
+        schema = v2["input_schema"]
+        assert schema["additionalProperties"] is False
+        assert schema["required"] == ["image"]
+        props = schema["properties"]
+        assert set(props) == {
+            "image",
+            "webhook_url",
+            "sharpen",
+            "smart_grain",
+            "ultra_detail",
+            "flavor",
+            "scale_factor",
+            "filter_nsfw",
+        }
+        assert props["sharpen"]["default"] == 7
+        assert props["smart_grain"]["default"] == 7
+        assert props["ultra_detail"]["default"] == 30
+        assert props["flavor"]["enum"] == ["sublime", "photo", "photo_denoiser"]
+        assert "default" not in props["flavor"]
+        assert "default" not in props["scale_factor"]
+        assert props["filter_nsfw"]["default"] is False
+        resp_schema = v2["response_schema"]
+        assert resp_schema["required"] == ["data"]
+        assert set(resp_schema["properties"]["data"]["required"]) == {
+            "task_id",
+            "status",
+            "generated",
+        }
+
+    def test_precision_v2_local_file_with_int_scale_factor_and_flavor(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        src = tmp_path / "product.png"
+        raw_bytes = b"\x89PNG\r\n\x1a\nproduct-bytes"
+        src.write_bytes(raw_bytes)
+        out = tmp_path / "product_v2.png"
+
+        fake_http.add("POST", "/v1/ai/image-upscaler-precision-v2", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler-precision-v2/{TASK_ID}",
+            _task_envelope("IN_PROGRESS"),
+            _task_envelope("COMPLETED", generated=[CDN_URL]),
+        )
+        fake_http.add(
+            "GET",
+            CDN_URL,
+            FakeResponse(
+                200,
+                content=b"\x89PNGprecision-v2-output",
+                headers={"Content-Type": "image/png"},
+            ),
+        )
+
+        result = MagnificImageUpscale().execute(
+            {
+                "input_path": str(src),
+                "output_path": str(out),
+                "mode": "precision_v2",
+                "scale_factor": 4,
+                "flavor": "photo",
+                "sharpen": 15,
+                "smart_grain": 5,
+                "ultra_detail": 50,
+                "filter_nsfw": False,
+                "provider_params": {"webhook_url": "https://hooks.example.com/v2"},
+            }
+        )
+
+        assert result.success, result.error
+        assert result.cost_usd is None
+        assert result.model == "magnific:precision_v2"
+        assert out.read_bytes() == b"\x89PNGprecision-v2-output"
+        assert result.data["mode"] == "precision_v2"
+        assert result.data["task_id"] == TASK_ID
+        assert result.data["cost_status"] == "unquoted"
+
+        posts = fake_http.by("POST", "/v1/ai/image-upscaler-precision-v2")
+        assert len(posts) == 1
+        assert posts[0]["url"] == "https://api.magnific.com/v1/ai/image-upscaler-precision-v2"
+        assert posts[0]["headers"]["x-magnific-api-key"] == "mag-test-key"
+        assert posts[0]["json"] == {
+            "image": base64.b64encode(raw_bytes).decode("ascii"),
+            "scale_factor": 4,
+            "flavor": "photo",
+            "sharpen": 15,
+            "smart_grain": 5,
+            "ultra_detail": 50,
+            "filter_nsfw": False,
+            "webhook_url": "https://hooks.example.com/v2",
+        }
+        polls = fake_http.by("GET", f"/v1/ai/image-upscaler-precision-v2/{TASK_ID}")
+        assert len(polls) == 2
+
+    @pytest.mark.parametrize(
+        ("scale_factor", "flavor"),
+        [
+            ("2", "sublime"),
+            ("16", "photo_denoiser"),
+            (2, "photo"),
+            (16, "sublime"),
+        ],
+    )
+    def test_precision_v2_accepts_numeric_string_and_int_scale_factors_with_url(
+        self, magnific_env, fake_http, tmp_path, scale_factor, flavor
+    ):
+        out = tmp_path / f"v2_{scale_factor}_{flavor}.png"
+        fake_http.add("POST", "/v1/ai/image-upscaler-precision-v2", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler-precision-v2/{TASK_ID}",
+            _task_envelope("COMPLETED", generated=[CDN_URL]),
+        )
+        fake_http.add(
+            "GET",
+            CDN_URL,
+            FakeResponse(200, content=b"\x89PNGv2-ok", headers={"Content-Type": "image/png"}),
+        )
+
+        result = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/photo.png",
+                "output_path": str(out),
+                "mode": "precision_v2",
+                "scale_factor": scale_factor,
+                "flavor": flavor,
+            }
+        )
+
+        assert result.success, result.error
+        assert out.read_bytes() == b"\x89PNGv2-ok"
+        posts = fake_http.by("POST", "/v1/ai/image-upscaler-precision-v2")
+        assert len(posts) == 1
+        assert posts[0]["json"] == {
+            "image": "https://assets.example.com/photo.png",
+            "scale_factor": scale_factor,
+            "flavor": flavor,
+        }
+
+
+class TestPrecisionValidationAndKeyless:
+    @pytest.mark.parametrize(
+        ("inputs", "match"),
+        [
+            # Mode-mismatched parameters on precision_v1
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v1", "scale_factor": "2x"},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v1", "scale_factor": 2},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v1", "prompt": "sharp logo"},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v1", "flavor": "photo"},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v1", "creativity": 2},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v1", "engine": "automatic"},
+                "Additional properties",
+            ),
+            (
+                {
+                    "input_url": "https://example.com/a.png",
+                    "mode": "precision_v1",
+                    "provider_params": {"scale_factor": 4},
+                },
+                "Additional properties",
+            ),
+            # Out-of-range / wrong-type parameters on precision_v1
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v1", "sharpen": -1},
+                "sharpen",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v1", "sharpen": 101},
+                "sharpen",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v1", "sharpen": True},
+                "sharpen",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v1", "smart_grain": 101},
+                "smart_grain",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v1", "ultra_detail": -5},
+                "ultra_detail",
+            ),
+            (
+                {
+                    "input_url": "https://example.com/a.png",
+                    "mode": "precision_v1",
+                    "webhook_url": "http://insecure.example.com/hook",
+                },
+                "webhook_url",
+            ),
+            # Mode-mismatched parameters on precision_v2
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "prompt": "no prompt"},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "creativity": 3},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "hdr": 1},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "resemblance": 1},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "fractality": 1},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "optimized_for": "standard"},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "engine": "magnific_sharpy"},
+                "Additional properties",
+            ),
+            (
+                {
+                    "input_url": "https://example.com/a.png",
+                    "mode": "precision_v2",
+                    "provider_params": {"creativity": 2},
+                },
+                "Additional properties",
+            ),
+            # Invalid scale_factor / flavor / range on precision_v2
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "scale_factor": "2x"},
+                "scale_factor",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "scale_factor": "4x"},
+                "scale_factor",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "scale_factor": 1},
+                "scale_factor",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "scale_factor": 17},
+                "scale_factor",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "scale_factor": "1"},
+                "scale_factor",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "scale_factor": "17"},
+                "scale_factor",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "scale_factor": "02"},
+                "scale_factor",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "scale_factor": True},
+                "scale_factor",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "scale_factor": 2.5},
+                "scale_factor",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "flavor": "vivid"},
+                "flavor",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "sharpen": 101},
+                "sharpen",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "smart_grain": -1},
+                "smart_grain",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "precision_v2", "ultra_detail": 101},
+                "ultra_detail",
+            ),
+            # Precision-only params rejected on creative
+            (
+                {"input_url": "https://example.com/a.png", "mode": "creative", "flavor": "photo"},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "creative", "smart_grain": 7},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "creative", "ultra_detail": 30},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.png", "mode": "creative", "scale_factor": 4},
+                "scale_factor",
+            ),
+        ],
+    )
+    def test_mode_mismatched_and_invalid_precision_params_rejected_before_http(
+        self, magnific_env, fake_http, inputs, match
+    ):
+        result = MagnificImageUpscale().execute(inputs)
+        assert result.success is False
+        assert result.cost_usd == 0.0
+        assert match.lower() in (result.error or "").lower(), result.error
+        assert fake_http.calls == []
+
+    @pytest.mark.parametrize("mode", ["precision_v1", "precision_v2"])
+    def test_precision_modes_fail_keyless_with_setup_hint_and_no_http(
+        self, no_magnific_env, fake_http, mode
+    ):
+        result = MagnificImageUpscale().execute(
+            {"input_url": "https://example.com/photo.png", "mode": mode}
+        )
+        assert result.success is False
+        assert result.cost_usd == 0.0
+        assert "MAGNIFIC_API_KEY" in (result.error or "")
+        assert fake_http.calls == []
+
+
+class TestPrecisionDryRunAndResume:
+    @pytest.mark.parametrize(
+        ("mode", "extra_inputs", "expected_submit", "expected_poll"),
+        [
+            (
+                "precision_v1",
+                {"sharpen": 55, "smart_grain": 7, "ultra_detail": 30},
+                "https://api.magnific.com/v1/ai/image-upscaler-precision",
+                "https://api.magnific.com/v1/ai/image-upscaler-precision/{task_id}",
+            ),
+            (
+                "precision_v2",
+                {"scale_factor": 8, "flavor": "photo_denoiser", "sharpen": 10},
+                "https://api.magnific.com/v1/ai/image-upscaler-precision-v2",
+                "https://api.magnific.com/v1/ai/image-upscaler-precision-v2/{task_id}",
+            ),
+        ],
+    )
+    def test_dry_run_and_execute_dry_run_work_keyless_for_precision_modes(
+        self, no_magnific_env, fake_http, tmp_path, mode, extra_inputs, expected_submit, expected_poll
+    ):
+        src = tmp_path / f"sample_{mode}.png"
+        src.write_bytes(b"\x89PNG\r\n\x1a\nfake")
+        inputs = {"input_path": str(src), "mode": mode, **extra_inputs}
+
+        tool = MagnificImageUpscale()
+        plan = tool.dry_run(inputs)
+        assert fake_http.calls == []
+        assert plan["tool"] == "magnific_image_upscale"
+        assert plan["mode"] == mode
+        assert plan["endpoint"] == expected_submit
+        assert plan["status_endpoint"] == expected_poll
+        assert plan["estimated_cost_usd"] is None
+        assert plan["cost_status"] == "quote_required"
+        assert plan["billing_model"] == "credits"
+        assert plan["requires_upload"] is False
+        assert plan["valid"] is True
+
+        exec_result = tool.execute({**inputs, "dry_run": True})
+        assert fake_http.calls == []
+        assert exec_result.success, exec_result.error
+        assert exec_result.cost_usd == 0.0
+        assert exec_result.data["dry_run"] is True
+        assert exec_result.data["mode"] == mode
+        assert exec_result.data["endpoint"] == expected_submit
+        assert exec_result.data["estimated_cost_usd"] is None
+        assert exec_result.data["cost_status"] == "quote_required"
+
+    @pytest.mark.parametrize(
+        ("mode", "bad_param"),
+        [
+            ("precision_v1", {"scale_factor": "2x"}),
+            ("precision_v2", {"scale_factor": "4x"}),
+            ("precision_v2", {"creativity": 5}),
+        ],
+    )
+    def test_dry_run_rejects_invalid_precision_inputs_without_http(
+        self, no_magnific_env, fake_http, mode, bad_param
+    ):
+        inputs = {"input_url": "https://example.com/a.png", "mode": mode, **bad_param}
+        plan = MagnificImageUpscale().dry_run(inputs)
+        assert fake_http.calls == []
+        assert plan["valid"] is False
+        assert plan["would_execute"] is False
+        assert plan["validation_error"]
+
+        exec_result = MagnificImageUpscale().execute({**inputs, "dry_run": True})
+        assert fake_http.calls == []
+        assert exec_result.success is False
+        assert exec_result.cost_usd == 0.0
+        assert exec_result.error
+
+    @pytest.mark.parametrize(
+        ("mode", "submit_path", "poll_path"),
+        [
+            (
+                "precision_v1",
+                "/v1/ai/image-upscaler-precision",
+                f"/v1/ai/image-upscaler-precision/{TASK_ID}",
+            ),
+            (
+                "precision_v2",
+                "/v1/ai/image-upscaler-precision-v2",
+                f"/v1/ai/image-upscaler-precision-v2/{TASK_ID}",
+            ),
+        ],
+    )
+    def test_precision_poll_timeout_and_resume_from_job_path_and_dict(
+        self, magnific_env, fake_http, tmp_path, mode, submit_path, poll_path
+    ):
+        job_path = tmp_path / "jobs" / f"{mode}.json"
+        out = tmp_path / f"{mode}_out.png"
+
+        fake_http.add("POST", submit_path, _task_envelope("CREATED"))
+        fake_http.add("GET", poll_path, _task_envelope("IN_PROGRESS"))
+
+        extra = {"scale_factor": 4, "flavor": "photo"} if mode == "precision_v2" else {"sharpen": 60}
+        first = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/in.png",
+                "output_path": str(out),
+                "mode": mode,
+                "job_path": str(job_path),
+                "poll_timeout": 3.0,
+                "poll_interval": 1.0,
+                **extra,
+            }
+        )
+
+        assert first.success is False
+        assert first.cost_usd is None
+        assert first.data["task_id"] == TASK_ID
+        assert first.data["resume_job"]["mode"] == mode
+        assert first.data["resume_job"]["status_url"] == f"https://api.magnific.com{poll_path}"
+        assert job_path.exists()
+        assert len(fake_http.by("POST", submit_path)) == 1
+
+        # dry_run on resume_job succeeds without HTTP and estimates 0.0 cost
+        tool = MagnificImageUpscale()
+        assert tool.estimate_cost({"resume_job": str(job_path)}) == 0.0
+        resume_plan = tool.dry_run({"resume_job": str(job_path)})
+        assert resume_plan["valid"] is True
+        assert resume_plan["mode"] == mode
+        assert resume_plan["endpoint"] == f"https://api.magnific.com{poll_path}"
+
+        # Resume from job_path -> zero new POSTs, downloads completed output
+        fake_http._routes.clear()
+        fake_http.add("GET", poll_path, _task_envelope("COMPLETED", generated=[CDN_URL]))
+        fake_http.add(
+            "GET",
+            CDN_URL,
+            FakeResponse(200, content=b"\x89PNGresumed", headers={"Content-Type": "image/png"}),
+        )
+
+        second = tool.execute({"resume_job": str(job_path)})
+        assert second.success, second.error
+        assert second.cost_usd is None
+        assert second.model == f"magnific:{mode}"
+        assert second.data["mode"] == mode
+        assert out.read_bytes() == b"\x89PNGresumed"
+        assert len(fake_http.by("POST", submit_path)) == 1
+
+    def test_precision_v2_download_failure_resumes_from_dict_without_repoll(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        out = tmp_path / "v2_dl.png"
+        submit_path = "/v1/ai/image-upscaler-precision-v2"
+        poll_path = f"/v1/ai/image-upscaler-precision-v2/{TASK_ID}"
+
+        fake_http.add("POST", submit_path, _task_envelope("CREATED"))
+        fake_http.add("GET", poll_path, _task_envelope("COMPLETED", generated=[CDN_URL]))
+        fake_http.add("GET", CDN_URL, RequestsConnectionError("CDN dropped"))
+
+        tool = MagnificImageUpscale()
+        first = tool.execute(
+            {
+                "input_url": "https://assets.example.com/in.png",
+                "output_path": str(out),
+                "mode": "precision_v2",
+                "scale_factor": "8",
+                "flavor": "sublime",
+            }
+        )
+        assert first.success is False
+        assert first.data["resume_job"]["mode"] == "precision_v2"
+        assert first.data["resume_job"]["status"] == "COMPLETED"
+        assert first.data["resume_job"]["generated"] == [CDN_URL]
+
+        fake_http._routes.clear()
+        fake_http.add(
+            "GET",
+            CDN_URL,
+            FakeResponse(200, content=b"\x89PNGv2-recovered", headers={"Content-Type": "image/png"}),
+        )
+        second = tool.execute({"resume_job": first.data["resume_job"]})
+        assert second.success, second.error
+        assert second.data["mode"] == "precision_v2"
+        assert out.read_bytes() == b"\x89PNGv2-recovered"
+        assert len(fake_http.by("POST", submit_path)) == 1
+        assert len(fake_http.by("GET", poll_path)) == 1
+
+    @pytest.mark.parametrize("mode", ["precision_v1", "precision_v2"])
+    def test_estimate_cost_raises_price_quote_required_for_precision_modes(
+        self, no_magnific_env, mode
+    ):
+        with pytest.raises(PriceQuoteRequired, match="credit"):
+            MagnificImageUpscale().estimate_cost(
+                {"input_url": "https://example.com/photo.png", "mode": mode}
+            )
+
+    def test_input_schema_exposes_all_three_image_modes_and_precision_fields(self):
+        tool = MagnificImageUpscale()
+        props = tool.input_schema["properties"]
+        assert props["mode"]["enum"] == ["creative", "precision_v1", "precision_v2"]
+        for field in ("sharpen", "smart_grain", "ultra_detail", "flavor", "scale_factor", "webhook_url"):
+            assert field in props
+        assert tool.agent_skills == []
 
 
 

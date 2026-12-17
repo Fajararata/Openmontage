@@ -117,6 +117,215 @@
       }
     }
   },
+  "image_precision_v1": {
+    "mode": "precision_v1",
+    "call": {
+      "method": "POST",
+      "path": "/v1/ai/image-upscaler-precision"
+    },
+    "poll": {
+      "method": "GET",
+      "path": "/v1/ai/image-upscaler-precision/{task_id}"
+    },
+    "description": "Magnific Precision V1 Image Upscaler: faithful, non-hallucinating super-resolution for logos, screenshots, UI assets, and photography.",
+    "source": "https://docs.magnific.com/api-reference/image-upscaler-precision/post-image-upscaler-precision",
+    "docs": "https://docs.magnific.com/api-reference/image-upscaler-precision/image-upscaler",
+    "verified_on": "2026-12-17",
+    "input_schema": {
+      "type": "object",
+      "required": [
+        "image"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Public HTTPS image URL (recommended by docs.magnific.com Overview guide) or raw base64-encoded image bytes (upstream OpenAPI YAML declares format: byte, identical to creative; live URL acceptance unverified without a paid call)."
+        },
+        "webhook_url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "sharpen": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 50
+        },
+        "smart_grain": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 7
+        },
+        "ultra_detail": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 30
+        },
+        "filter_nsfw": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "response_schema": {
+      "type": "object",
+      "required": [
+        "data"
+      ],
+      "properties": {
+        "data": {
+          "type": "object",
+          "required": [
+            "task_id",
+            "status",
+            "generated"
+          ],
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "CREATED",
+                "IN_PROGRESS",
+                "COMPLETED",
+                "FAILED"
+              ]
+            },
+            "generated": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "image_precision_v2": {
+    "mode": "precision_v2",
+    "call": {
+      "method": "POST",
+      "path": "/v1/ai/image-upscaler-precision-v2"
+    },
+    "poll": {
+      "method": "GET",
+      "path": "/v1/ai/image-upscaler-precision-v2/{task_id}"
+    },
+    "description": "Magnific Precision V2 Image Upscaler: configurable 2x-16x faithful super-resolution with sublime, photo, and photo_denoiser flavors.",
+    "source": "https://docs.magnific.com/api-reference/image-upscaler-precision-v2/post-image-upscaler-precision-v2",
+    "docs": "https://docs.magnific.com/api-reference/image-upscaler-precision-v2/overview",
+    "verified_on": "2026-12-17",
+    "input_schema": {
+      "type": "object",
+      "required": [
+        "image"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Publicly accessible HTTPS image URL or raw base64-encoded image string."
+        },
+        "webhook_url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "sharpen": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 7
+        },
+        "smart_grain": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 7
+        },
+        "ultra_detail": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 30
+        },
+        "flavor": {
+          "type": "string",
+          "enum": [
+            "sublime",
+            "photo",
+            "photo_denoiser"
+          ]
+        },
+        "scale_factor": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 16
+            },
+            {
+              "type": "string",
+              "pattern": "^(2|3|4|5|6|7|8|9|1[0-6])$"
+            }
+          ]
+        },
+        "filter_nsfw": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "response_schema": {
+      "type": "object",
+      "required": [
+        "data"
+      ],
+      "properties": {
+        "data": {
+          "type": "object",
+          "required": [
+            "task_id",
+            "status",
+            "generated"
+          ],
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "CREATED",
+                "IN_PROGRESS",
+                "COMPLETED",
+                "FAILED"
+              ]
+            },
+            "generated": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
   "uploads_request_url": {
     "call": {
       "method": "POST",
