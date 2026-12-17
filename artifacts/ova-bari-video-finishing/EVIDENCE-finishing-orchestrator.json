@@ -1,0 +1,113 @@
+{
+  "task_id": "ova-bari-video-finishing",
+  "pass": "finishing-orchestrator-hold-2026-12-17T16:27:32Z",
+  "seat": "video-finishing-orchestrator",
+  "phase": "HOLD",
+  "active_gate": "G0",
+  "brief_criteria": 12,
+  "author_invocation_verbatim": "/video-finishing /video-finishing-orchestrator",
+  "verdict_language": "SELF-CHECK — not PASS",
+  "pipeline_hold": true,
+  "verification": "FORBIDDEN G0/G0.5 blocked and no named candidate master BUILD-LOG for delivery",
+  "rows": [
+    {
+      "criterion": "1 G0 recorded: WANT OBSTACLE A->B budget class day count",
+      "command": "grep -nE 'Named WANT|Named OBSTACLE|Named state change|Budget class|Day count|G0 status|Verbatim' projects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md",
+      "output_hash": "0f2c70731951df6923df79f9f602b8b3d3fe7dae2830066365a90e1fab829c34",
+      "output": "12:Verbatim: `/video-finishing /video-finishing-orchestrator`\n21:| Named WANT | MISSING — not inferred |\n22:| Named OBSTACLE | MISSING — not inferred |\n23:| Named state change A→B | MISSING — not inferred |\n24:| Budget class (S / M / L) | MISSING — not inferred |\n25:| Day count | MISSING — not inferred |\n27:**G0 status: BLOCKED.** The current author statement supplies none of the five required author fields.",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "2 G0.5 rights closed",
+      "command": "grep -nE 'G0.5 status|Sync license|Master-use license|Likeness / artist|Source-generation|Publication intent|verbatim' projects/ova-bari-final-polish/artifacts/G0.5-RIGHTS.md",
+      "output_hash": "189505770c368c0681092dfe3ee1417a69302eedab6928b5a64b17caabb74654",
+      "output": "9:Current author statement, verbatim: `/video-finishing /video-finishing-orchestrator`\n15:| Sync license | OPEN | SIGNED Y/N plus document path or waiver |\n16:| Master-use license | OPEN | Exact final WAV filename, SIGNED Y/N, plus document path or waiver |\n18:| Likeness / artist agreement | OPEN | SIGNED Y/N plus document path or waiver |\n22:| Source-generation / AI distribution rights | OPEN | SIGNED Y/N plus document path or waiver |\n23:| Publication intent | OPEN | Explicit Y/N |\n25:**G0.5 status: BLOCKED.** No row was closed by the current author statement; no N/A state was inferred.",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "3 Magnific connected",
+      "command": "python3 -c 'import json,os; d=json.load(open(os.path.expanduser(\"~/.cursor/mcp.json\"))); keys=sorted(d.get(\"mcpServers\",{})); print(\"servers=\"+\",\".join(keys)); print(\"magnific_present=\"+str(any(\"magnific\" in k.lower() for k in keys)))' ; GetDynamicTools pattern magnific",
+      "output_hash": "d815d8d44a7c5c4e895c87dbe7861b3160ceb324ca8271d01d7b1526b0041350",
+      "output": "servers=ace-studio,audio-mixing-mastering,local-fleet,logic-pro\nmagnific_present=False\nGetDynamicTools pattern magnific: {\"mode\":\"search\",\"pattern\":\"magnific\",\"matches\":[]}\ncatalog_namespaces=cursor,cursor-app-control,cursor-computer-use,cursor-ide-browser,cursor-origin,cursor-subscriptions,user-ace-studio,user-audio-mixing-mastering,user-local-fleet,user-logic-pro\nmagnific_namespace_present=false",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "4 Write policy for delivery",
+      "command": "grep -niE 'waiver|write policy|media write|criterion 4' projects/ova-bari-final-polish/artifacts/APPROVALS.md; echo waiver_grep_exit=$? ; grep -nE 'Studio media write|write ban|mp4 / wav / zip|criterion 4|Write policy' artifacts/ova-bari-video-finishing/BRIEF.md ; this-turn ban: Do NOT write or probe mp4/wav/zip",
+      "output_hash": "e48a262faa978bc26038809a4e09d3aa4295b911eabafd841388a253ba12f7dd",
+      "output": "waiver_grep_exit=1\n23:| `/video-edit` | Local ffprobe/ffmpeg | **No** — studio mp4/wav/zip write ban; gate seats **video-edit** / **editorial** not handed off |\n53:| Studio media write | **Blocked** — mp4 / wav / zip write probe rejected by policy |\n65:| 4 | Write policy for delivery | Authorized path to write candidate masters (mp4/wav/zip) or signed studio waiver for a named build seat | Policy probe PASS or waiver in `APPROVALS.md` |\n84:- Studio **mp4/wav/zip write ban** until policy or waiver — colour-finishing, editorial, and video-edit must not write masters while forbidden.\n99:| May swarm route seats **after** G0+G0.5? | Only when showrunner issues a new HANDOFF following gate order, write policy (criterion 4) is clear, and orchestration tooling actually exists — not today. |\n114:Local **`/video-edit`** (ffmpeg) remains **secondary** to gate seats and write policy — concat/trim proxies only when criterion 4 allows and HANDOFF names paths.\nthis_turn_media_write_or_probe=FORBIDDEN\nlive_policy_probe_this_pass=NOT_RUN\nAPPROVALS_waiver=ABSENT",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "5 G2 music lock",
+      "command": "grep -nE 'G2 MUSIC LOCK|Author has not separately locked' projects/ova-bari-final-polish/artifacts/APPROVALS.md",
+      "output_hash": "a23fece6373bc2f24ad80e8d93e242a4e311e673496b7bdb3a769c247e8942e5",
+      "output": "11:| G2 MUSIC LOCK | sync WAV | music-sound | EXECUTED. Author has not separately locked the WAV | 2026-12-15 | ASTRA state warning: WAV final status unconfirmed |",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "6 G6 editorial cut-to-grid",
+      "command": "grep -nE 'Cut-to-grid|UNTRACKED_PICKUP|not ready|BEATGRID' projects/ova-bari-final-polish/artifacts/editorial/CUT-LOG.md",
+      "output_hash": "837a25e54b7d070074be9c483aefcecbfb804b013196d10e8971a61447788348",
+      "output": "15:- Cut-to-grid: **not ready**. The measured `artifacts/g2/ASL-BARS.csv` marks shots 02-05 as `UNTRACKED_PICKUP`; shot 01 is `START` without a BEATGRID citation. Several later boundaries are marked `OFF`. The card requires every cut to cite `BEATGRID.csv`.",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "7 Shot 01 repair PASS or waiver",
+      "command": "grep -nE 'Evidence status|PASS issued|SELF-CHECK' artifacts/ova-bari-s01-wrist-thread/EVIDENCE.md",
+      "output_hash": "5423f246ec5b1047af1750c1cfbdb8172ec5c3f36861c1686367660c47f297a4",
+      "output": "5:**Evidence status:** **UNVERIFIED — design self-check only**\n6:**PASS issued:** no\n37:**SELF-CHECK — not PASS**",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "8 G10 colour lock",
+      "command": "grep -nE 'G10|show LUT|ACEScct|delivery' projects/ova-bari-final-polish/artifacts/showrunner/SIGN-OFF.md; echo signoff_g10_grep_exit=$?",
+      "output_hash": "c2f596e75606d9f4f744ee2cf6da2cc3dc5e2f24e4b460fc34ae92508ff75191",
+      "output": "signoff_g10_grep_exit=1",
+      "verdict": "UNVERIFIED"
+    },
+    {
+      "criterion": "9 Magnific finishing ops feasible",
+      "command": "this-turn ban: Do NOT write or probe mp4/wav/zip; sizes not remeasured; Magnific namespace check from criterion 3",
+      "output_hash": "0ea04e75a9f281ac85ba743fa57e4ab5cd8c5e467031d22a9eb78fd1e64cfda2",
+      "output": "media_probe=FORBIDDEN\npolish_1080p_size=UNVERIFIED\npolish_4k_size=UNVERIFIED\nmagnific_namespace_present=false\nsegment_plan_build=NOT_AUTHORIZED",
+      "verdict": "UNVERIFIED"
+    },
+    {
+      "criterion": "10 G11 QC + G12",
+      "command": "grep -nE 'G0 |G0.5|G8 |G12 |BLOCKED|UNVERIFIED' projects/ova-bari-final-polish/artifacts/showrunner/SIGN-OFF.md ; this-turn ban: Do NOT call FFmpeg or FFprobe",
+      "output_hash": "236be73e1658a21b69a80365c1a0e75cbddf7f1eedd0ca9817509ac1feb3ed18",
+      "output": "9:| G0 | BLOCKED | WANT, OBSTACLE, A→B, and day count are missing; budget class is unverified |\n10:| G0.5 | BLOCKED | Required rights paper remains open or unverified |\n11:| G8 | BLOCKED | Valid timed G1 and G4 sign-offs are absent; formal picture lock is false |\n12:| G12 | BLOCKED | Earlier gates and approvals are incomplete |\n20:1. Supply the missing G0 facts without inference.\n21:2. Supply signed rights evidence for all required G0.5 rows.\n23:4. Record formal G8 only after those rows are valid.\n24:5. Re-run independent verification before G12 sign-off.\n28:The author message `go` does not provide missing G0 facts, signed G0.5 paper, or timed/hash-bound approvals. No fully verified final master exists.\nffprobe=FORBIDDEN\nG11_QC=UNVERIFIED",
+      "verdict": "UNVERIFIED"
+    },
+    {
+      "criterion": "11 Independent QI verify",
+      "command": "find artifacts/ova-bari-video-finishing -name 'BUILD-LOG*' -print ; grep -nE 'Quality Inspector|named candidate master' artifacts/ova-bari-video-finishing/BRIEF.md artifacts/ova-bari-video-finishing/HANDOFF-showrunner.md artifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md",
+      "output_hash": "ae7d8c7b247ea832f1919fe2082ac352c6d157108fc9fc47c6b22134bf7c92e1",
+      "output": "artifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md\nartifacts/ova-bari-video-finishing/BRIEF.md:72:| 11 | Independent verify | Quality Inspector PASS on candidate master | `quality-inspector` EVIDENCE PASS |\nartifacts/ova-bari-video-finishing/BRIEF.md:127:- **Quality Inspector PASS** — until BRIEF artifacts and BUILD-LOG exist for a **named candidate master**.\nartifacts/ova-bari-video-finishing/HANDOFF-showrunner.md:84:- Quality Inspector before BUILD-LOG + candidate master path exists\nartifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md:46:- Quality Inspector was not invoked.\nnamed_candidate_master_BUILD-LOG=ABSENT\nQI=FORBIDDEN",
+      "verdict": "UNVERIFIED"
+    },
+    {
+      "criterion": "12 No false final label",
+      "command": "grep -nE 'preview-only|may not be labeled final|video_finishing_may_start|PREVIEW ONLY' artifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md projects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md artifacts/ova-bari-video-finishing/BRIEF.md",
+      "output_hash": "7a4384d7c5a82d217bb76326232d8d40d8bc93c17eeec119ad81ba07b571a2c6",
+      "output": "artifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md:27:| H4 — finishing hold stated | HELD; video-finishing may not start and polish MP4s remain preview-only |\nartifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md:38:`video_finishing_may_start = no`.\nartifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md:40:The finishing chain remains held. The polish 1080p and 4K MP4s are preview-only and may not be labeled final.\nprojects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md:41:| Polish MP4 labeling | PREVIEW ONLY; may not be labeled final |",
+      "verdict": "PARTIAL"
+    }
+  ],
+  "files_changed": [
+    "projects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md",
+    "projects/ova-bari-final-polish/artifacts/G0.5-RIGHTS.md",
+    "projects/ova-bari-final-polish/artifacts/APPROVALS.md",
+    "docs/WORKLOG.md",
+    "artifacts/ova-bari-video-finishing/BUILD-LOG-finishing-orchestrator.md",
+    "artifacts/ova-bari-video-finishing/EVIDENCE-finishing-orchestrator.md",
+    "artifacts/ova-bari-video-finishing/EVIDENCE-finishing-orchestrator.json"
+  ],
+  "g0_status": "BLOCKED",
+  "g0_5_status": "BLOCKED",
+  "video_finishing_may_start": false,
+  "multi_step_finish": false,
+  "polish_mp4_status": "PREVIEW ONLY",
+  "next_legal": "Author supplies the five missing G0 fields and signed G0.5 rows with evidence paths via HANDOFF-showrunner.md"
+}
