@@ -46,7 +46,7 @@
         "webhook_url": {
           "type": "string",
           "format": "uri",
-          "pattern": "^https://"
+          "pattern": "^https://[^/\\s]+\\S*$"
         },
         "scale_factor": {
           "type": "string",
@@ -115,6 +115,44 @@
           "default": false
         }
       }
+    },
+    "response_schema": {
+      "type": "object",
+      "required": [
+        "data"
+      ],
+      "properties": {
+        "data": {
+          "type": "object",
+          "required": [
+            "task_id",
+            "status",
+            "generated"
+          ],
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "CREATED",
+                "IN_PROGRESS",
+                "COMPLETED",
+                "FAILED"
+              ]
+            },
+            "generated": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "image_precision_v1": {
@@ -146,7 +184,7 @@
         "webhook_url": {
           "type": "string",
           "format": "uri",
-          "pattern": "^https://"
+          "pattern": "^https://[^/\\s]+\\S*$"
         },
         "sharpen": {
           "type": "integer",
@@ -240,7 +278,7 @@
         "webhook_url": {
           "type": "string",
           "format": "uri",
-          "pattern": "^https://"
+          "pattern": "^https://[^/\\s]+\\S*$"
         },
         "sharpen": {
           "type": "integer",
@@ -374,6 +412,53 @@
           }
         }
       }
+    },
+    "response_schema": {
+      "type": "object",
+      "required": [
+        "files"
+      ],
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "file_id",
+              "upload_url",
+              "headers",
+              "expires_in",
+              "asset_url",
+              "asset_url_expires_in"
+            ],
+            "properties": {
+              "file_id": {
+                "type": "string"
+              },
+              "upload_url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "headers": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "expires_in": {
+                "type": "integer"
+              },
+              "asset_url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "asset_url_expires_in": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "video_standard": {
@@ -400,7 +485,7 @@
         "video": {
           "type": "string",
           "format": "uri",
-          "pattern": "^https://",
+          "pattern": "^https://[^/\\s]+\\S*$",
           "description": "Publicly accessible HTTPS URL pointing to the video (or asset_url from Upload Files API)."
         },
         "creativity": {
@@ -454,7 +539,45 @@
         "webhook_url": {
           "type": "string",
           "format": "uri",
-          "pattern": "^https://"
+          "pattern": "^https://[^/\\s]+\\S*$"
+        }
+      }
+    },
+    "response_schema": {
+      "type": "object",
+      "required": [
+        "data"
+      ],
+      "properties": {
+        "data": {
+          "type": "object",
+          "required": [
+            "task_id",
+            "status",
+            "generated"
+          ],
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "CREATED",
+                "IN_PROGRESS",
+                "COMPLETED",
+                "FAILED"
+              ]
+            },
+            "generated": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
         }
       }
     }
@@ -483,7 +606,7 @@
         "video": {
           "type": "string",
           "format": "uri",
-          "pattern": "^https://",
+          "pattern": "^https://[^/\\s]+\\S*$",
           "description": "Publicly accessible HTTPS URL pointing to the video (or asset_url from Upload Files API)."
         },
         "creativity": {
@@ -537,7 +660,45 @@
         "webhook_url": {
           "type": "string",
           "format": "uri",
-          "pattern": "^https://"
+          "pattern": "^https://[^/\\s]+\\S*$"
+        }
+      }
+    },
+    "response_schema": {
+      "type": "object",
+      "required": [
+        "data"
+      ],
+      "properties": {
+        "data": {
+          "type": "object",
+          "required": [
+            "task_id",
+            "status",
+            "generated"
+          ],
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "CREATED",
+                "IN_PROGRESS",
+                "COMPLETED",
+                "FAILED"
+              ]
+            },
+            "generated": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
         }
       }
     }
@@ -572,7 +733,7 @@
         "video": {
           "type": "string",
           "format": "uri",
-          "pattern": "^https://",
+          "pattern": "^https://[^/\\s]+\\S*$",
           "description": "Publicly accessible HTTPS URL pointing to the video (or asset_url from Upload Files API)."
         },
         "resolution": {
@@ -618,7 +779,45 @@
         "webhook_url": {
           "type": "string",
           "format": "uri",
-          "pattern": "^https://"
+          "pattern": "^https://[^/\\s]+\\S*$"
+        }
+      }
+    },
+    "response_schema": {
+      "type": "object",
+      "required": [
+        "data"
+      ],
+      "properties": {
+        "data": {
+          "type": "object",
+          "required": [
+            "task_id",
+            "status",
+            "generated"
+          ],
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "CREATED",
+                "IN_PROGRESS",
+                "COMPLETED",
+                "FAILED"
+              ]
+            },
+            "generated": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
         }
       }
     }
@@ -648,7 +847,7 @@
         "video": {
           "type": "string",
           "minLength": 1,
-          "pattern": "^(https://|upl_)",
+          "pattern": "^(https://[^/\\s]+\\S*|upl_\\S+)$",
           "description": "Publicly accessible HTTPS URL pointing to the video (or asset_url from Upload Files API), or an uploaded file reference (upl_...)."
         },
         "enhancement_model": {
@@ -691,7 +890,45 @@
         "webhook_url": {
           "type": "string",
           "format": "uri",
-          "pattern": "^https://"
+          "pattern": "^https://[^/\\s]+\\S*$"
+        }
+      }
+    },
+    "response_schema": {
+      "type": "object",
+      "required": [
+        "data"
+      ],
+      "properties": {
+        "data": {
+          "type": "object",
+          "required": [
+            "task_id",
+            "status",
+            "generated"
+          ],
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "CREATED",
+                "IN_PROGRESS",
+                "COMPLETED",
+                "FAILED"
+              ]
+            },
+            "generated": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
         }
       }
     }

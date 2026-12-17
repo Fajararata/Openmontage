@@ -11,6 +11,7 @@ from tools.base_tool import (
 )
 from tools.magnific_client import (
     COMMON_TOOL_INPUT_KEYS,
+    RESERVED_MEDIA_INPUT_KEYS,
     VIDEO_UPLOAD_MIME_TYPES,
     MagnificBaseTool,
     MagnificClient,
@@ -19,6 +20,7 @@ from tools.magnific_client import (
     get_route_contract,
     merge_provider_params,
     resolve_input_source,
+    sanitize_filename_component,
     validate_route_payload,
     validate_upload_file,
 )
@@ -107,11 +109,34 @@ class MagnificVideoUpscale(MagnificBaseTool):
                 "type": "string",
                 "enum": ["720p", "1k", "2k", "4k"],
                 "default": "2k",
+                "description": "All modes: target output resolution (720p, 1k, 2k, or 4k; default 2k).",
             },
-            "creativity": {"type": "integer", "minimum": 0, "maximum": 100, "default": 0},
-            "fps_boost": {"type": "boolean", "default": False},
-            "sharpen": {"type": "integer", "minimum": 0, "maximum": 100, "default": 0},
-            "smart_grain": {"type": "integer", "minimum": 0, "maximum": 100, "default": 0},
+            "creativity": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "default": 0,
+                "description": "Standard and turbo modes only: creativity intensity (0..100, default 0).",
+            },
+            "fps_boost": {
+                "type": "boolean",
+                "default": False,
+                "description": "Standard, turbo, and precision modes only: enable frame-rate boost (default false).",
+            },
+            "sharpen": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "default": 0,
+                "description": "Standard, turbo, and precision modes only: sharpening intensity (0..100, default 0).",
+            },
+            "smart_grain": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "default": 0,
+                "description": "Standard, turbo, and precision modes only: smart grain intensity (0..100, default 0).",
+            },
             "strength": {
                 "type": "integer",
                 "minimum": 0,
@@ -126,11 +151,16 @@ class MagnificVideoUpscale(MagnificBaseTool):
                 "type": "string",
                 "enum": ["vivid", "natural"],
                 "default": "vivid",
+                "description": "Standard and turbo modes only: detail/color flavor ('vivid' or 'natural').",
             },
             "output_format": {
                 "type": "string",
                 "enum": ["h264", "prores_422_hq"],
                 "default": "h264",
+                "description": (
+                    "Standard, turbo, and precision modes only: output format ('h264' or 'prores_422_hq'). "
+                    "Unsupported in topaz mode."
+                ),
             },
             "enhancement_model": {
                 "type": "string",
@@ -159,6 +189,10 @@ class MagnificVideoUpscale(MagnificBaseTool):
                 "maximum": 1,
                 "default": 0,
                 "description": "Topaz mode only: noise control slider (0-1).",
+            },
+            "webhook_url": {
+                "type": "string",
+                "description": "Optional HTTPS callback URL notified when the task completes.",
             },
             "provider_params": {
                 "type": "object",
@@ -211,6 +245,10 @@ class MagnificVideoUpscale(MagnificBaseTool):
         for key, value in inputs.items():
             if key in COMMON_TOOL_INPUT_KEYS or value is None:
                 continue
+            if key in RESERVED_MEDIA_INPUT_KEYS:
+                raise ValueError(
+                    f"Do not pass {key!r} directly; use input_path or input_url instead"
+                )
             payload[key] = value
 
         payload = merge_provider_params(payload, inputs.get("provider_params"))
@@ -268,7 +306,9 @@ class MagnificVideoUpscale(MagnificBaseTool):
         if raw_input_path:
             src = Path(str(raw_input_path))
             return src.with_name(f"{src.stem}_upscaled{suffix}")
-        return Path(f"magnific_{mode}_{task_id}{suffix}")
+        safe_mode = sanitize_filename_component(mode, fallback="default")
+        safe_task_id = sanitize_filename_component(task_id, fallback="task")
+        return Path(f"magnific_{safe_mode}_{safe_task_id}{suffix}")
 
     def _postprocess_result_data(
         self,

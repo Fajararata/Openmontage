@@ -13,12 +13,14 @@ from tools.base_tool import (
 )
 from tools.magnific_client import (
     COMMON_TOOL_INPUT_KEYS,
+    RESERVED_MEDIA_INPUT_KEYS,
     MagnificBaseTool,
     PreparedSubmission,
     get_base_url,
     get_route_contract,
     merge_provider_params,
     resolve_input_source,
+    sanitize_filename_component,
     validate_route_payload,
 )
 
@@ -109,12 +111,40 @@ class MagnificImageUpscale(MagnificBaseTool):
                     "science_fiction_n_horror",
                 ],
                 "default": "standard",
+                "description": "Creative mode only: content optimization preset.",
             },
-            "prompt": {"type": "string"},
-            "creativity": {"type": "integer", "minimum": -10, "maximum": 10, "default": 0},
-            "hdr": {"type": "integer", "minimum": -10, "maximum": 10, "default": 0},
-            "resemblance": {"type": "integer", "minimum": -10, "maximum": 10, "default": 0},
-            "fractality": {"type": "integer", "minimum": -10, "maximum": 10, "default": 0},
+            "prompt": {
+                "type": "string",
+                "description": "Creative mode only: optional prompt guiding synthesized texture details.",
+            },
+            "creativity": {
+                "type": "integer",
+                "minimum": -10,
+                "maximum": 10,
+                "default": 0,
+                "description": "Creative mode only: creativity slider (-10..10, default 0).",
+            },
+            "hdr": {
+                "type": "integer",
+                "minimum": -10,
+                "maximum": 10,
+                "default": 0,
+                "description": "Creative mode only: HDR detail intensity (-10..10, default 0).",
+            },
+            "resemblance": {
+                "type": "integer",
+                "minimum": -10,
+                "maximum": 10,
+                "default": 0,
+                "description": "Creative mode only: resemblance to source image (-10..10, default 0).",
+            },
+            "fractality": {
+                "type": "integer",
+                "minimum": -10,
+                "maximum": 10,
+                "default": 0,
+                "description": "Creative mode only: fractality detail complexity (-10..10, default 0).",
+            },
             "engine": {
                 "type": "string",
                 "enum": [
@@ -124,6 +154,7 @@ class MagnificImageUpscale(MagnificBaseTool):
                     "magnific_sparkle",
                 ],
                 "default": "automatic",
+                "description": "Creative mode only: upscaling engine variant.",
             },
             "sharpen": {
                 "type": "integer",
@@ -199,6 +230,10 @@ class MagnificImageUpscale(MagnificBaseTool):
         for key, value in inputs.items():
             if key in COMMON_TOOL_INPUT_KEYS or value is None:
                 continue
+            if key in RESERVED_MEDIA_INPUT_KEYS:
+                raise ValueError(
+                    f"Do not pass {key!r} directly; use input_path or input_url instead"
+                )
             payload[key] = value
 
         payload = merge_provider_params(payload, inputs.get("provider_params"))
@@ -235,4 +270,6 @@ class MagnificImageUpscale(MagnificBaseTool):
             url_suffix = Path(urlparse(raw_url).path).suffix.lower()
             if url_suffix in KNOWN_IMAGE_SUFFIXES:
                 suffix = url_suffix
-        return Path(f"magnific_{mode}_{task_id}{suffix}")
+        safe_mode = sanitize_filename_component(mode, fallback="default")
+        safe_task_id = sanitize_filename_component(task_id, fallback="task")
+        return Path(f"magnific_{safe_mode}_{safe_task_id}{suffix}")

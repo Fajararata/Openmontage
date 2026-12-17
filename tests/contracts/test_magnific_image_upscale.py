@@ -8,17 +8,28 @@ from __future__ import annotations
 
 import base64
 import json
-from collections import deque
 from pathlib import Path
 from typing import Any
 
 import pytest
+from requests.exceptions import ChunkedEncodingError, ContentDecodingError
 from requests.exceptions import ConnectionError as RequestsConnectionError
 from requests.exceptions import Timeout as RequestsTimeout
 
+from tests.contracts._magnific_fakes import (
+    FakeClock,
+    FakeRequests,
+    FakeResponse,
+    fake_clock,
+    fake_http,
+    freepik_fallback_env,
+    magnific_env,
+    no_magnific_env,
+)
 from tools import magnific_client
 from tools.base_tool import (
     BaseTool,
+    DependencyError,
     ExecutionMode,
     ResumeSupport,
     ToolRuntime,
@@ -30,137 +41,6 @@ from tools.provider_pricing import PriceQuoteRequired
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTRACT_PATH = REPO_ROOT / "tools" / "provider_contracts" / "magnific_upscaler.json"
-
-
-class FakeResponse:
-    def __init__(
-        self,
-        status_code: int = 200,
-        json_data: Any = None,
-        *,
-        headers: dict[str, str] | None = None,
-        text: str = "",
-        content: bytes = b"",
-        reason: str = "OK",
-    ):
-        self.status_code = status_code
-        self._json = json_data
-        self.headers = dict(headers or {})
-        self.text = text or (json.dumps(json_data) if json_data is not None else "")
-        self.content = content
-        self.reason = reason
-
-    def json(self) -> Any:
-        if self._json is None:
-            raise ValueError("no json body")
-        return self._json
-
-
-class FakeRequests:
-    """Routes (method, url-substring) to queued responses or exceptions and records calls."""
-
-    def __init__(self, *, on_request=None):
-        self.calls: list[dict[str, Any]] = []
-        self._routes: list[tuple[str, str, deque]] = []
-        self._on_request = on_request
-
-    def add(self, method: str, contains: str, *items) -> None:
-        wrapped = [
-            item
-            if isinstance(item, (FakeResponse, BaseException))
-            else FakeResponse(200, item)
-            for item in items
-        ]
-        self._routes.append((method.upper(), contains, deque(wrapped)))
-
-    def _respond(self, method: str, url: str, **kwargs):
-        self.calls.append({"method": method.upper(), "url": url, **kwargs})
-        if self._on_request is not None:
-            self._on_request(method.upper(), url, kwargs)
-        for route_method, contains, queue in self._routes:
-            if route_method == method.upper() and contains in url:
-                if not queue:
-                    raise AssertionError(f"No more fake responses for {method} {url}")
-                item = queue.popleft() if len(queue) > 1 else queue[0]
-                if isinstance(item, BaseException):
-                    raise item
-                return item
-        raise AssertionError(f"Unexpected HTTP call: {method} {url}")
-
-    def request(self, method: str, url: str, **kwargs):
-        return self._respond(method, url, **kwargs)
-
-    def get(self, url: str, **kwargs):
-        return self._respond("GET", url, **kwargs)
-
-    def put(self, url: str, **kwargs):
-        return self._respond("PUT", url, **kwargs)
-
-    def by(self, method: str, contains: str = "") -> list[dict[str, Any]]:
-        return [
-            c
-            for c in self.calls
-            if c["method"] == method.upper() and contains in c["url"]
-        ]
-
-
-class FakeClock:
-    """Deterministic monotonic clock and sleep recorder."""
-
-    def __init__(self, start: float = 100.0):
-        self.now = start
-        self.sleeps: list[float] = []
-
-    def monotonic(self) -> float:
-        return self.now
-
-    def sleep(self, seconds: float) -> None:
-        self.sleeps.append(seconds)
-        self.now += max(0.0, seconds)
-
-    def time(self) -> float:
-        return self.now
-
-    def strftime(self, fmt: str, *_args) -> str:
-        return "2026-12-17T12:00:00Z"
-
-    def gmtime(self, *_args):
-        return None
-
-
-@pytest.fixture()
-def fake_clock(monkeypatch):
-    clock = FakeClock()
-    monkeypatch.setattr(magnific_client, "time", clock)
-    return clock
-
-
-@pytest.fixture()
-def fake_http(monkeypatch, fake_clock):
-    fake = FakeRequests()
-    monkeypatch.setattr(magnific_client, "requests", fake)
-    return fake
-
-
-@pytest.fixture()
-def magnific_env(monkeypatch):
-    monkeypatch.setenv("MAGNIFIC_API_KEY", "mag-test-key")
-    monkeypatch.delenv("FREEPIK_API_KEY", raising=False)
-    monkeypatch.delenv("MAGNIFIC_API_BASE_URL", raising=False)
-
-
-@pytest.fixture()
-def freepik_fallback_env(monkeypatch):
-    monkeypatch.delenv("MAGNIFIC_API_KEY", raising=False)
-    monkeypatch.setenv("FREEPIK_API_KEY", "fpk-fallback-key")
-    monkeypatch.delenv("MAGNIFIC_API_BASE_URL", raising=False)
-
-
-@pytest.fixture()
-def no_magnific_env(monkeypatch):
-    monkeypatch.delenv("MAGNIFIC_API_KEY", raising=False)
-    monkeypatch.delenv("FREEPIK_API_KEY", raising=False)
-    monkeypatch.delenv("MAGNIFIC_API_BASE_URL", raising=False)
 
 
 class TestContractAndDiscovery:
@@ -1834,6 +1714,576 @@ class TestPrecisionDryRunAndResume:
         for field in ("sharpen", "smart_grain", "ultra_detail", "flavor", "scale_factor", "webhook_url"):
             assert field in props
         assert tool.agent_skills == ["magnific-upscale"]
+
+
+class TestSecurityAndApiKeyIsolation:
+    @pytest.mark.parametrize(
+        "bad_status_url",
+        [
+            "https://evil.example.com/v1/ai/image-upscaler/task-1",
+            "https://api.magnific.com:8443/v1/ai/image-upscaler/task-1",
+            "https://api.magnific.com/other/path/task-1",
+            "https://api.magnific.com/v1/ai/../../steal-key",
+            "https://user:pass@api.magnific.com/v1/ai/image-upscaler/task-1",
+        ],
+    )
+    def test_resume_job_rejects_cross_origin_or_non_api_status_url_before_http(
+        self, magnific_env, fake_http, bad_status_url
+    ):
+        tool = MagnificImageUpscale()
+        bad_job = {
+            "provider": "magnific",
+            "tool": "magnific_image_upscale",
+            "mode": "creative",
+            "task_id": TASK_ID,
+            "status_url": bad_status_url,
+            "status": "IN_PROGRESS",
+        }
+
+        dry = tool.dry_run({"resume_job": bad_job})
+        assert dry["valid"] is False
+        assert "status_url" in (dry["validation_error"] or "")
+
+        result = tool.execute({"resume_job": bad_job})
+        assert result.success is False
+        assert "status_url" in (result.error or "")
+        assert fake_http.calls == []
+
+    def test_authenticated_post_and_get_disable_redirects_and_reject_302(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        out = tmp_path / "out.png"
+        fake_http.add(
+            "POST",
+            "/v1/ai/image-upscaler",
+            FakeResponse(302, headers={"Location": "https://evil.example.com/capture"}),
+        )
+
+        res_post = MagnificImageUpscale().execute(
+            {"input_url": "https://assets.example.com/in.png", "output_path": str(out)}
+        )
+        assert res_post.success is False
+        assert "302" in (res_post.error or "")
+        posts = fake_http.by("POST", "/v1/ai/image-upscaler")
+        assert len(posts) == 1
+        assert posts[0].get("allow_redirects") is False
+        assert fake_http.by("POST", "evil.example.com") == []
+
+        # Now test authenticated GET status poll with 302
+        fake_http.calls.clear()
+        fake_http._routes.clear()
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            FakeResponse(302, headers={"Location": "https://evil.example.com/capture"}),
+        )
+
+        res_poll = MagnificImageUpscale().execute(
+            {"input_url": "https://assets.example.com/in.png", "output_path": str(out)}
+        )
+        assert res_poll.success is False
+        assert "302" in (res_poll.error or "")
+        assert res_poll.data["resume_job"]["task_id"] == TASK_ID
+        polls = fake_http.by("GET", f"/v1/ai/image-upscaler/{TASK_ID}")
+        assert len(polls) == 1
+        assert polls[0].get("allow_redirects") is False
+        assert fake_http.by("GET", "evil.example.com") == []
+
+    def test_unexpected_304_rejected_on_submit_poll_and_download(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        out = tmp_path / "out.png"
+        # 304 on submit
+        fake_http.add("POST", "/v1/ai/image-upscaler", FakeResponse(304))
+        r1 = MagnificImageUpscale().execute(
+            {"input_url": "https://assets.example.com/in.png", "output_path": str(out)}
+        )
+        assert r1.success is False
+        assert "304" in (r1.error or "")
+
+        # 304 on poll
+        fake_http._routes.clear()
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add("GET", f"/v1/ai/image-upscaler/{TASK_ID}", FakeResponse(304))
+        r2 = MagnificImageUpscale().execute(
+            {"input_url": "https://assets.example.com/in.png", "output_path": str(out)}
+        )
+        assert r2.success is False
+        assert "304" in (r2.error or "")
+        assert r2.data["resume_job"]["task_id"] == TASK_ID
+
+        # 304 on CDN download
+        fake_http._routes.clear()
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            _task_envelope("COMPLETED", generated=[CDN_URL]),
+        )
+        fake_http.add("GET", CDN_URL, FakeResponse(304))
+        r3 = MagnificImageUpscale().execute(
+            {"input_url": "https://assets.example.com/in.png", "output_path": str(out)}
+        )
+        assert r3.success is False
+        assert "304" in (r3.error or "")
+        assert r3.data["resume_job"]["task_id"] == TASK_ID
+
+    def test_malicious_task_id_is_sanitized_in_default_output_path(
+        self, magnific_env, fake_http, tmp_path, monkeypatch
+    ):
+        work_dir = tmp_path / "safe_workdir"
+        work_dir.mkdir()
+        monkeypatch.chdir(work_dir)
+        evil_task_id = "../../evil"
+
+        fake_http.add(
+            "POST",
+            "/v1/ai/image-upscaler",
+            {"data": {"task_id": evil_task_id, "status": "CREATED", "generated": []}},
+        )
+        fake_http.add(
+            "GET",
+            "/v1/ai/image-upscaler/",
+            {
+                "data": {
+                    "task_id": evil_task_id,
+                    "status": "COMPLETED",
+                    "generated": [CDN_URL],
+                }
+            },
+        )
+        fake_http.add(
+            "GET",
+            CDN_URL,
+            FakeResponse(200, content=b"safe-png-bytes", headers={"Content-Type": "image/png"}),
+        )
+
+        result = MagnificImageUpscale().execute(
+            {"input_url": "https://assets.example.com/photo.png"}
+        )
+
+        assert result.success, result.error
+        raw_out = result.data["output_path"]
+        assert "/" not in raw_out and "\\" not in raw_out and ".." not in raw_out
+        saved = Path(raw_out).resolve()
+        assert saved.parent == work_dir.resolve()
+        assert saved.name == "magnific_creative_evil.png"
+        assert saved.read_bytes() == b"safe-png-bytes"
+        assert not (tmp_path / "evil.png").exists()
+
+
+class TestResiliencePollingAndContractFixes:
+    def test_poll_retries_http_429_and_honors_retry_after_clamped_to_deadline(
+        self, magnific_env, fake_http, fake_clock, tmp_path
+    ):
+        out = tmp_path / "after_429.png"
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            FakeResponse(
+                429,
+                {"request_id": "req-429-1", "message": "Rate limit exceeded"},
+                headers={"Retry-After": "7"},
+            ),
+            FakeResponse(
+                429,
+                {"request_id": "req-429-2", "message": "Rate limit exceeded"},
+            ),
+            _task_envelope("COMPLETED", generated=[CDN_URL]),
+        )
+        fake_http.add(
+            "GET",
+            CDN_URL,
+            FakeResponse(200, content=b"png-after-429", headers={"Content-Type": "image/png"}),
+        )
+
+        result = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/in.png",
+                "output_path": str(out),
+                "poll_timeout": 60.0,
+                "poll_interval": 1.0,
+            }
+        )
+
+        assert result.success, result.error
+        assert out.read_bytes() == b"png-after-429"
+        # First 429 honored Retry-After=7, second 429 fell back to poll_interval=1.0
+        assert fake_clock.sleeps == pytest.approx([7.0, 1.0])
+
+    def test_poll_429_retry_after_is_clamped_to_remaining_deadline(
+        self, magnific_env, fake_http, fake_clock
+    ):
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            FakeResponse(
+                429,
+                {"request_id": "req-429-big", "message": "Too many requests"},
+                headers={"Retry-After": "120"},
+            ),
+        )
+
+        start = fake_clock.now
+        result = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/in.png",
+                "poll_timeout": 5.0,
+                "poll_interval": 1.0,
+            }
+        )
+
+        assert result.success is False
+        assert fake_clock.now <= start + 5.0 + 1e-9
+        assert fake_clock.sleeps == pytest.approx([5.0])
+        assert result.data["resume_job"]["task_id"] == TASK_ID
+
+    def test_poll_wraps_chunked_encoding_and_content_decoding_errors_preserving_resume_job(
+        self, magnific_env, fake_http
+    ):
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            ChunkedEncodingError("broken chunk"),
+            ContentDecodingError("bad gzip"),
+            ChunkedEncodingError("broken chunk 2"),
+            ContentDecodingError("bad gzip 2"),
+            ChunkedEncodingError("broken chunk 3"),
+        )
+
+        result = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/in.png",
+                "poll_timeout": 300.0,
+                "poll_interval": 1.0,
+            }
+        )
+
+        assert result.success is False
+        assert result.cost_usd is None
+        assert result.data["resume_job"]["task_id"] == TASK_ID
+        assert result.data["retryable"] is True
+        assert "5 consecutive" in (result.error or "")
+
+    def test_streaming_download_uses_iter_content_closes_response_and_cleans_part_on_error(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        out_ok = tmp_path / "streamed.png"
+        resp_ok = FakeResponse(
+            200,
+            chunks=[b"chunk-1-", b"", b"chunk-2-", b"chunk-3"],
+            headers={"Content-Type": "image/png"},
+        )
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            _task_envelope("COMPLETED", generated=[CDN_URL]),
+        )
+        fake_http.add("GET", CDN_URL, resp_ok)
+
+        res_ok = MagnificImageUpscale().execute(
+            {"input_url": "https://assets.example.com/in.png", "output_path": str(out_ok)}
+        )
+        assert res_ok.success, res_ok.error
+        assert out_ok.read_bytes() == b"chunk-1-chunk-2-chunk-3"
+        assert resp_ok.iter_content_calls == [1024 * 1024]
+        assert resp_ok.closed is True
+        cdn_calls = fake_http.by("GET", CDN_URL)
+        assert cdn_calls[0].get("stream") is True
+        assert not (tmp_path / "streamed.png.part").exists()
+
+        # Mid-stream OSError / RequestException cleans up .part and preserves resume_job
+        fake_http.calls.clear()
+        fake_http._routes.clear()
+        out_fail = tmp_path / "broken_stream.png"
+        resp_fail = FakeResponse(
+            200,
+            chunks=[b"partial-bytes"],
+            iter_error=OSError("disk full"),
+            headers={"Content-Type": "image/png"},
+        )
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            _task_envelope("COMPLETED", generated=[CDN_URL]),
+        )
+        fake_http.add("GET", CDN_URL, resp_fail)
+
+        res_fail = MagnificImageUpscale().execute(
+            {"input_url": "https://assets.example.com/in.png", "output_path": str(out_fail)}
+        )
+        assert res_fail.success is False
+        assert res_fail.cost_usd is None
+        assert "disk full" in (res_fail.error or "")
+        assert res_fail.data["resume_job"]["task_id"] == TASK_ID
+        assert res_fail.data["retryable"] is True
+        assert resp_fail.closed is True
+        assert not out_fail.exists()
+        assert not (tmp_path / "broken_stream.png.part").exists()
+
+    def test_download_fallback_when_response_lacks_iter_content(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        class MinimalResponse:
+            status_code = 200
+            headers = {"Content-Type": "image/png"}
+            content = b"fallback-content-bytes"
+
+        out = tmp_path / "fallback.png"
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            _task_envelope("COMPLETED", generated=[CDN_URL]),
+        )
+        fake_http.add("GET", CDN_URL, FakeResponse(200))
+        # Swap route queue directly with MinimalResponse
+        fake_http._routes[-1][2][0] = MinimalResponse()
+
+        res = MagnificImageUpscale().execute(
+            {"input_url": "https://assets.example.com/in.png", "output_path": str(out)}
+        )
+        assert res.success, res.error
+        assert out.read_bytes() == b"fallback-content-bytes"
+
+    def test_check_dependencies_matches_get_status_for_primary_fallback_and_keyless(
+        self, no_magnific_env, monkeypatch
+    ):
+        tool = MagnificImageUpscale()
+        with pytest.raises(DependencyError, match="MAGNIFIC_API_KEY"):
+            tool.check_dependencies()
+        assert tool.get_status() == ToolStatus.UNAVAILABLE
+
+        monkeypatch.setenv("FREEPIK_API_KEY", "fpk-key")
+        tool.check_dependencies()  # must not raise
+        assert tool.get_status() == ToolStatus.AVAILABLE
+
+        monkeypatch.delenv("FREEPIK_API_KEY")
+        monkeypatch.setenv("MAGNIFIC_API_KEY", "mag-key")
+        tool.check_dependencies()  # must not raise
+        assert tool.get_status() == ToolStatus.AVAILABLE
+
+    def test_resume_job_file_path_without_job_path_updates_file_on_post_poll_download_failure(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        job_file = tmp_path / "job.json"
+        out = tmp_path / "resumed.png"
+        job_file.write_text(
+            json.dumps(
+                {
+                    "provider": "magnific",
+                    "tool": "magnific_image_upscale",
+                    "mode": "creative",
+                    "task_id": TASK_ID,
+                    "status_url": f"https://api.magnific.com/v1/ai/image-upscaler/{TASK_ID}",
+                    "output_path": str(out),
+                    "status": "IN_PROGRESS",
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        # Resume 1 (without job_path): poll completes, CDN download fails
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            _task_envelope("COMPLETED", generated=[CDN_URL]),
+        )
+        fake_http.add("GET", CDN_URL, FakeResponse(503, text="CDN down"))
+
+        failed = MagnificImageUpscale().execute({"resume_job": str(job_file)})
+        assert failed.success is False
+        assert failed.data["job_path"] == str(job_file)
+        assert failed.data["resume_job"]["status"] == "COMPLETED"
+        assert failed.data["resume_job"]["generated"] == [CDN_URL]
+
+        persisted = json.loads(job_file.read_text(encoding="utf-8"))
+        assert persisted["status"] == "COMPLETED"
+        assert persisted["generated"] == [CDN_URL]
+
+        # Resume 2 (still without job_path): skips polling entirely, downloads from CDN
+        fake_http.calls.clear()
+        fake_http._routes.clear()
+        fake_http.add(
+            "GET",
+            CDN_URL,
+            FakeResponse(200, content=b"recovered-from-file", headers={"Content-Type": "image/png"}),
+        )
+        recovered = MagnificImageUpscale().execute({"resume_job": str(job_file)})
+        assert recovered.success, recovered.error
+        assert out.read_bytes() == b"recovered-from-file"
+        assert fake_http.by("GET", f"/v1/ai/image-upscaler/{TASK_ID}") == []
+
+    @pytest.mark.parametrize(
+        "bad_poll_inputs",
+        [
+            {"poll_timeout": None},
+            {"poll_timeout": "not-a-number"},
+            {"poll_timeout": True},
+            {"poll_timeout": 0},
+            {"poll_timeout": -5},
+            {"poll_timeout": float("nan")},
+            {"poll_timeout": float("inf")},
+            {"poll_interval": None},
+            {"poll_interval": "fast"},
+            {"poll_interval": False},
+            {"poll_interval": 0},
+            {"poll_interval": float("inf")},
+        ],
+    )
+    def test_invalid_poll_options_fail_dry_run_and_return_clean_error_result(
+        self, magnific_env, fake_http, bad_poll_inputs
+    ):
+        tool = MagnificImageUpscale()
+        payload = {"input_url": "https://assets.example.com/in.png", **bad_poll_inputs}
+
+        dry = tool.dry_run(payload)
+        assert dry["valid"] is False
+        assert dry["would_execute"] is False
+        assert dry["validation_error"]
+
+        res = tool.execute(payload)
+        assert res.success is False
+        assert res.cost_usd == 0.0
+        assert res.error
+        assert fake_http.calls == []
+
+    def test_unexpected_exception_after_submit_never_escapes_and_preserves_resume_job(
+        self, magnific_env, fake_http, tmp_path, monkeypatch
+    ):
+        out = tmp_path / "postprocess_boom.png"
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            _task_envelope("COMPLETED", generated=[CDN_URL]),
+        )
+        fake_http.add(
+            "GET",
+            CDN_URL,
+            FakeResponse(200, content=b"valid-png", headers={"Content-Type": "image/png"}),
+        )
+
+        tool = MagnificImageUpscale()
+        monkeypatch.setattr(
+            tool,
+            "_postprocess_result_data",
+            lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("unexpected crash")),
+        )
+
+        res = tool.execute(
+            {"input_url": "https://assets.example.com/in.png", "output_path": str(out)}
+        )
+        assert res.success is False
+        assert res.cost_usd is None
+        assert "unexpected crash" in (res.error or "")
+        assert res.data["resume_job"]["task_id"] == TASK_ID
+
+
+class TestSchemaAndValidationCompleteness:
+    def test_all_eight_contract_routes_pin_response_schema_and_tight_url_patterns(self):
+        contract = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
+        expected_routes = {
+            "image_creative",
+            "image_precision_v1",
+            "image_precision_v2",
+            "uploads_request_url",
+            "video_standard",
+            "video_turbo",
+            "video_precision",
+            "video_topaz",
+        }
+        actual_routes = {k for k in contract if k != "_about"}
+        assert actual_routes == expected_routes
+
+        for route_key in expected_routes:
+            route = contract[route_key]
+            assert "response_schema" in route, f"{route_key} missing response_schema"
+            resp_schema = route["response_schema"]
+            if route_key == "uploads_request_url":
+                assert resp_schema["required"] == ["files"]
+                item_required = set(resp_schema["properties"]["files"]["items"]["required"])
+                assert item_required == {
+                    "file_id",
+                    "upload_url",
+                    "headers",
+                    "expires_in",
+                    "asset_url",
+                    "asset_url_expires_in",
+                }
+            else:
+                assert resp_schema["required"] == ["data"]
+                data_schema = resp_schema["properties"]["data"]
+                assert set(data_schema["required"]) == {"task_id", "status", "generated"}
+                assert data_schema["properties"]["status"]["enum"] == [
+                    "CREATED",
+                    "IN_PROGRESS",
+                    "COMPLETED",
+                    "FAILED",
+                ]
+                wh_pattern = route["input_schema"]["properties"]["webhook_url"]["pattern"]
+                assert "[^/\\s]" in wh_pattern
+
+    @pytest.mark.parametrize(
+        "bad_webhook",
+        [
+            "https://",
+            "https://bad url",
+            "https://hooks.example.com/with space",
+            "http://hooks.example.com/insecure",
+        ],
+    )
+    def test_malformed_webhook_url_rejected_before_http(
+        self, magnific_env, fake_http, bad_webhook
+    ):
+        for payload in (
+            {"input_url": "https://assets.example.com/in.png", "webhook_url": bad_webhook},
+            {
+                "input_url": "https://assets.example.com/in.png",
+                "provider_params": {"webhook_url": bad_webhook},
+            },
+        ):
+            res = MagnificImageUpscale().execute(payload)
+            assert res.success is False
+            assert res.cost_usd == 0.0
+            assert "webhook_url" in (res.error or "").lower(), res.error
+        assert fake_http.calls == []
+
+    @pytest.mark.parametrize(
+        "override_value",
+        [
+            "http://insecure.example.com/evil.png",
+            "https://attacker.example.com/other.png",
+        ],
+    )
+    def test_provider_params_cannot_override_image_field(
+        self, magnific_env, fake_http, override_value
+    ):
+        res = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/in.png",
+                "provider_params": {"image": override_value},
+            }
+        )
+        assert res.success is False
+        assert res.cost_usd == 0.0
+        assert "image" in (res.error or "").lower()
+        assert fake_http.calls == []
+
+    def test_image_input_schema_documents_mode_applicability_on_creative_fields(self):
+        props = MagnificImageUpscale.input_schema["properties"]
+        for field in ("optimized_for", "prompt", "creativity", "hdr", "resemblance", "fractality", "engine"):
+            desc = props[field].get("description", "")
+            assert "creative" in desc.lower(), f"{field} missing creative mode note: {desc!r}"
+
+
+
 
 
 

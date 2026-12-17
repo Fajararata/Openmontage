@@ -9,8 +9,10 @@ polling, and atomic checkpoint/resume orchestration.
 from __future__ import annotations
 
 import json
+import math
 import mimetypes
 import os
+import re
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -20,11 +22,11 @@ from urllib.parse import quote, urljoin, urlparse
 
 import requests
 from jsonschema import Draft202012Validator
-from requests.exceptions import ConnectionError as RequestsConnectionError
-from requests.exceptions import RequestException, Timeout as RequestsTimeout
+from requests.exceptions import RequestException
 
 from tools.base_tool import (
     BaseTool,
+    DependencyError,
     ExecutionMode,
     ResumeSupport,
     RetryPolicy,
@@ -135,6 +137,7 @@ class MagnificAPIError(MagnificError):
         invalid_params: Any = None,
         retryable: bool = False,
         ambiguous_submit: bool = False,
+        retry_after: float | None = None,
     ):
         super().__init__(message)
         self.status_code = status_code
@@ -142,6 +145,7 @@ class MagnificAPIError(MagnificError):
         self.invalid_params = invalid_params
         self.retryable = retryable
         self.ambiguous_submit = ambiguous_submit
+        self.retry_after = retry_after
 
 
 class MagnificTaskFailedError(MagnificError):
@@ -227,13 +231,23 @@ def require_api_key() -> str:
     return key
 
 
+def sanitize_filename_component(value: Any, *, fallback: str = "unknown") -> str:
+    """Sanitize a filename segment so untrusted IDs/modes cannot traverse directories."""
+    cleaned = re.sub(r"[^A-Za-z0-9_-]+", "_", str(value or "")).strip("_")
+    if not cleaned or cleaned in {".", ".."}:
+        return fallback
+    return cleaned
+
+
 def validate_https_url(url: Any, *, field_name: str = "input_url") -> str:
-    """Validate that a value is a non-empty HTTPS URL with a host."""
+    """Validate that a value is a non-empty HTTPS URL with a host and no whitespace."""
     if not isinstance(url, str) or not url.strip():
         raise ValueError(f"{field_name} must be a non-empty https:// URL")
     cleaned = url.strip()
+    if any(ch.isspace() for ch in cleaned):
+        raise ValueError(f"{field_name} must be a valid https:// URL without whitespace, got {cleaned!r}")
     parsed = urlparse(cleaned)
-    if parsed.scheme != "https" or not parsed.netloc:
+    if parsed.scheme != "https" or not parsed.netloc or not parsed.hostname:
         raise ValueError(f"{field_name} must be a valid https:// URL, got {cleaned!r}")
     return cleaned
 
@@ -260,8 +274,13 @@ def get_route_contract(route_key: str) -> dict[str, Any]:
     return contracts[route_key]
 
 
+RESERVED_MEDIA_INPUT_KEYS = frozenset({"image", "video"})
+
+
 def validate_route_payload(route_key: str, payload: dict[str, Any]) -> None:
     """Validate an outgoing Magnific payload locally using Draft 2020-12 JSON Schema."""
+    if "webhook_url" in payload:
+        validate_https_url(payload["webhook_url"], field_name="webhook_url")
     contract = get_route_contract(route_key)
     validator = Draft202012Validator(contract["input_schema"])
     errors = sorted(validator.iter_errors(payload), key=lambda err: list(err.path))
@@ -282,6 +301,13 @@ def merge_provider_params(
         return payload
     if not isinstance(provider_params, dict):
         raise ValueError("provider_params must be an object/dict")
+    forbidden = sorted(RESERVED_MEDIA_INPUT_KEYS.intersection(provider_params.keys()))
+    if forbidden:
+        fields = ", ".join(forbidden)
+        raise ValueError(
+            f"provider_params cannot override media input field(s): {fields}; "
+            "use input_path or input_url instead"
+        )
     merged = dict(payload)
     merged.update(provider_params)
     return merged
@@ -393,6 +419,46 @@ def _format_invalid_params(invalid_params: Any) -> str:
     return str(invalid_params)
 
 
+def _parse_retry_after(value: str | None) -> float | None:
+    if not value:
+        return None
+    try:
+        seconds = float(value.strip())
+    except ValueError:
+        return None
+    if not math.isfinite(seconds) or seconds < 0:
+        return None
+    return seconds
+
+
+def _parse_positive_float(
+    inputs: dict[str, Any], field_name: str, default: float
+) -> float:
+    if field_name not in inputs:
+        return default
+    raw = inputs[field_name]
+    if raw is None or isinstance(raw, bool):
+        raise ValueError(f"{field_name} must be a positive finite number, got {raw!r}")
+    try:
+        value = float(raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"{field_name} must be a positive finite number, got {raw!r}"
+        ) from exc
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError(f"{field_name} must be a positive finite number, got {raw!r}")
+    return value
+
+
+def _close_response(response: Any) -> None:
+    close_fn = getattr(response, "close", None)
+    if callable(close_fn):
+        try:
+            close_fn()
+        except Exception:
+            pass
+
+
 def format_api_error(response: Any, *, context: str = "Magnific API request") -> MagnificAPIError:
     """Convert a non-2xx Magnific HTTP response into a structured MagnificAPIError."""
     status_code = int(getattr(response, "status_code", 0) or 0)
@@ -426,6 +492,7 @@ def format_api_error(response: Any, *, context: str = "Magnific API request") ->
         details.append(f"request_id={request_id}")
 
     retryable = status_code in {429, 500, 502, 503, 504}
+    retry_after = _parse_retry_after(_header_ci(headers, "Retry-After")) if retryable else None
     full_message = f"{context} failed (HTTP {status_code}): {' | '.join(details)}"
     return MagnificAPIError(
         full_message,
@@ -433,6 +500,7 @@ def format_api_error(response: Any, *, context: str = "Magnific API request") ->
         request_id=request_id,
         invalid_params=invalid_params,
         retryable=retryable,
+        retry_after=retry_after,
     )
 
 
@@ -567,6 +635,7 @@ class MagnificClient:
                 headers=self._auth_headers(json_body=True),
                 json=request_payload,
                 timeout=SUBMIT_TIMEOUT,
+                allow_redirects=False,
             )
         except RequestException as exc:
             raise MagnificAPIError(
@@ -576,7 +645,7 @@ class MagnificClient:
             ) from exc
 
         init_status = int(getattr(init_response, "status_code", 0) or 0)
-        if init_status >= 400:
+        if not (200 <= init_status < 300):
             raise format_api_error(init_response, context="Magnific upload URL request")
 
         try:
@@ -649,7 +718,7 @@ class MagnificClient:
                 put_response = _put_loop(fh, rewindable=True)
 
         put_status = int(getattr(put_response, "status_code", 0) or 0)
-        if put_status >= 400:
+        if not (200 <= put_status < 300):
             raise format_api_error(put_response, context="Magnific file upload PUT")
 
         return UploadedAsset(
@@ -675,6 +744,7 @@ class MagnificClient:
                 headers=self._auth_headers(json_body=True),
                 json=payload,
                 timeout=timeout,
+                allow_redirects=False,
             )
         except RequestException as exc:
             raise MagnificAPIError(
@@ -685,7 +755,7 @@ class MagnificClient:
             ) from exc
 
         status_code = int(getattr(response, "status_code", 0) or 0)
-        if status_code >= 400:
+        if not (200 <= status_code < 300):
             err = format_api_error(response, context="Magnific submission")
             if status_code >= 500:
                 raise MagnificAPIError(
@@ -719,14 +789,21 @@ class MagnificClient:
     def get_task(self, status_url: str, *, timeout: float = POLL_REQUEST_TIMEOUT) -> dict[str, Any]:
         """Fetch current status for an existing Magnific task."""
         validate_https_url(status_url, field_name="status_url")
-        response = requests.request(
-            "GET",
-            status_url,
-            headers=self._auth_headers(json_body=False),
-            timeout=timeout,
-        )
+        try:
+            response = requests.request(
+                "GET",
+                status_url,
+                headers=self._auth_headers(json_body=False),
+                timeout=timeout,
+                allow_redirects=False,
+            )
+        except RequestException as exc:
+            raise MagnificAPIError(
+                f"Magnific status poll failed: {exc}",
+                retryable=True,
+            ) from exc
         status_code = int(getattr(response, "status_code", 0) or 0)
-        if status_code >= 400:
+        if not (200 <= status_code < 300):
             raise format_api_error(response, context="Magnific status poll")
         try:
             body = response.json()
@@ -746,8 +823,13 @@ class MagnificClient:
         initial_status: str = "CREATED",
     ) -> dict[str, Any]:
         """Poll a Magnific task until completion under a strict monotonic deadline."""
-        if poll_timeout <= 0 or poll_interval <= 0:
-            raise ValueError("poll_timeout and poll_interval must be positive")
+        if (
+            not math.isfinite(poll_timeout)
+            or not math.isfinite(poll_interval)
+            or poll_timeout <= 0
+            or poll_interval <= 0
+        ):
+            raise ValueError("poll_timeout and poll_interval must be positive finite numbers")
 
         deadline = time.monotonic() + float(poll_timeout)
         consecutive_errors = 0
@@ -768,12 +850,16 @@ class MagnificClient:
             attempt_timeout = min(POLL_REQUEST_TIMEOUT, remaining)
             try:
                 task = self.get_task(status_url, timeout=attempt_timeout)
-            except (RequestsConnectionError, RequestsTimeout) as exc:
+            except MagnificAPIError as exc:
+                if not exc.retryable:
+                    raise
                 consecutive_errors += 1
                 if consecutive_errors >= MAX_CONSECUTIVE_POLL_ERRORS:
                     raise MagnificAPIError(
                         f"Magnific polling aborted after {consecutive_errors} consecutive "
-                        f"transport errors: {exc}",
+                        f"errors: {exc}",
+                        status_code=exc.status_code,
+                        request_id=exc.request_id,
                         retryable=True,
                     ) from exc
                 remaining = deadline - time.monotonic()
@@ -785,32 +871,12 @@ class MagnificClient:
                         task_id=task_id,
                         last_status=last_status,
                     ) from exc
-                time.sleep(min(current_delay, remaining))
-                current_delay = min(current_delay * 1.5, max_delay)
-                continue
-            except MagnificAPIError as exc:
-                if exc.status_code is not None and 400 <= exc.status_code < 500:
-                    raise
-                consecutive_errors += 1
-                if consecutive_errors >= MAX_CONSECUTIVE_POLL_ERRORS:
-                    raise MagnificAPIError(
-                        f"Magnific polling aborted after {consecutive_errors} consecutive "
-                        f"server errors: {exc}",
-                        status_code=exc.status_code,
-                        request_id=exc.request_id,
-                        retryable=True,
-                    ) from exc
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    raise MagnificPollTimeoutError(
-                        f"Magnific task {task_id} exceeded poll_timeout ({poll_timeout}s) "
-                        f"during server polling errors (last status: {last_status}); "
-                        "resume with resume_job instead of resubmitting.",
-                        task_id=task_id,
-                        last_status=last_status,
-                    ) from exc
-                time.sleep(min(current_delay, remaining))
-                current_delay = min(current_delay * 1.5, max_delay)
+                wait_seconds = (
+                    exc.retry_after if exc.retry_after is not None else current_delay
+                )
+                time.sleep(min(wait_seconds, remaining))
+                if exc.retry_after is None:
+                    current_delay = min(current_delay * 1.5, max_delay)
                 continue
 
             consecutive_errors = 0
@@ -841,7 +907,7 @@ class MagnificClient:
     def download_file(
         self, url: str, output_path: Path, *, timeout: float = DOWNLOAD_TIMEOUT
     ) -> tuple[str, str]:
-        """Download a CDN output atomically using an unauthenticated transport.
+        """Download a CDN output atomically using a streaming unauthenticated transport.
 
         Explicitly handles HTTPS redirects so ``x-magnific-api-key`` is never sent
         to CDN hosts or across cross-host redirects.
@@ -855,6 +921,7 @@ class MagnificClient:
                     headers={},
                     timeout=timeout,
                     allow_redirects=False,
+                    stream=True,
                 )
             except RequestException as exc:
                 raise MagnificDownloadError(
@@ -865,13 +932,17 @@ class MagnificClient:
             status_code = int(getattr(response, "status_code", 0) or 0)
             if status_code in {301, 302, 303, 307, 308}:
                 location = _header_ci(getattr(response, "headers", None), "Location")
+                _close_response(response)
                 if not location:
                     raise MagnificDownloadError(
                         f"Redirect response (HTTP {status_code}) missing Location header",
                         url=current_url,
                     )
                 next_url = urljoin(current_url, location)
-                current_url = validate_https_url(next_url, field_name="redirect_url")
+                try:
+                    current_url = validate_https_url(next_url, field_name="redirect_url")
+                except ValueError as exc:
+                    raise MagnificDownloadError(str(exc), url=next_url) from exc
                 continue
             break
         else:
@@ -880,31 +951,65 @@ class MagnificClient:
                 url=url,
             )
 
-        status_code = int(getattr(response, "status_code", 0) or 0)
-        if status_code >= 400:
-            raise MagnificDownloadError(
-                f"CDN download failed with HTTP {status_code} (output links expire after 30 minutes)",
-                url=current_url,
-            )
-
-        content = getattr(response, "content", b"")
-        if not content:
-            raise MagnificDownloadError(
-                "Magnific CDN returned an empty response body",
-                url=current_url,
-            )
-
-        output_path.parent.mkdir(parents=True, exist_ok=True)
         temp_path = output_path.with_name(output_path.name + ".part")
-        temp_path.write_bytes(content)
-        temp_path.replace(output_path)
+        try:
+            status_code = int(getattr(response, "status_code", 0) or 0)
+            if not (200 <= status_code < 300):
+                raise MagnificDownloadError(
+                    f"CDN download failed with HTTP {status_code} (output links expire after 30 minutes)",
+                    url=current_url,
+                )
 
-        content_type = _normalize_content_type(
-            _header_ci(getattr(response, "headers", None), "Content-Type"),
-            current_url,
-            output_path,
-        )
-        return str(output_path), content_type
+            try:
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                bytes_written = 0
+                iter_content = getattr(response, "iter_content", None)
+                with temp_path.open("wb") as fh:
+                    if callable(iter_content):
+                        for chunk in iter_content(chunk_size=1024 * 1024):
+                            if chunk:
+                                fh.write(chunk)
+                                bytes_written += len(chunk)
+                    else:
+                        content = getattr(response, "content", b"")
+                        if content:
+                            fh.write(content)
+                            bytes_written = len(content)
+            except (RequestException, OSError) as exc:
+                raise MagnificDownloadError(
+                    f"Failed while saving Magnific output to {output_path}: {exc}",
+                    url=current_url,
+                ) from exc
+
+            if bytes_written == 0:
+                raise MagnificDownloadError(
+                    "Magnific CDN returned an empty response body",
+                    url=current_url,
+                )
+
+            try:
+                temp_path.replace(output_path)
+            except OSError as exc:
+                raise MagnificDownloadError(
+                    f"Failed to finalize Magnific output at {output_path}: {exc}",
+                    url=current_url,
+                ) from exc
+
+            content_type = _normalize_content_type(
+                _header_ci(getattr(response, "headers", None), "Content-Type"),
+                current_url,
+                output_path,
+            )
+            return str(output_path), content_type
+        except Exception:
+            try:
+                if temp_path.exists():
+                    temp_path.unlink()
+            except OSError:
+                pass
+            raise
+        finally:
+            _close_response(response)
 
     def download_outputs(
         self,
@@ -975,6 +1080,14 @@ class MagnificBaseTool(BaseTool, ABC):
     default_poll_timeout: float = DEFAULT_POLL_TIMEOUT
     default_poll_interval: float = DEFAULT_POLL_INTERVAL
 
+    def check_dependencies(self) -> None:
+        """Verify MAGNIFIC_API_KEY (or FREEPIK_API_KEY fallback) is configured."""
+        if not get_api_key():
+            raise DependencyError(
+                f"Environment variable {PRIMARY_API_KEY_ENV!r} not set "
+                f"(and {FALLBACK_API_KEY_ENV!r} fallback is unset). {self.install_instructions}"
+            )
+
     def get_status(self) -> ToolStatus:
         """Report AVAILABLE when either MAGNIFIC_API_KEY or FREEPIK_API_KEY is set."""
         return ToolStatus.AVAILABLE if get_api_key() else ToolStatus.UNAVAILABLE
@@ -1028,10 +1141,23 @@ class MagnificBaseTool(BaseTool, ABC):
 
     def dry_run(self, inputs: dict[str, Any]) -> dict[str, Any]:
         """Validate inputs and resolve endpoint metadata without making any HTTP calls."""
-        base = super().dry_run(inputs)
-        if inputs and inputs.get("resume_job"):
+        payload_inputs = inputs or {}
+        base = super().dry_run(payload_inputs)
+        try:
+            _parse_positive_float(payload_inputs, "poll_timeout", self.default_poll_timeout)
+            _parse_positive_float(payload_inputs, "poll_interval", self.default_poll_interval)
+        except Exception as exc:
+            return {
+                **base,
+                "provider": self.provider,
+                "billing_model": "credits",
+                "would_execute": False,
+                "valid": False,
+                "validation_error": str(exc),
+            }
+        if payload_inputs.get("resume_job") is not None:
             try:
-                job = load_job(inputs["resume_job"])
+                job = load_job(payload_inputs["resume_job"])
                 self._validate_resume_job(job)
             except Exception as exc:
                 return {
@@ -1054,7 +1180,7 @@ class MagnificBaseTool(BaseTool, ABC):
                 "validation_error": None,
             }
         try:
-            plan = self._prepare_submission(inputs or {}, dry_run=True)
+            plan = self._prepare_submission(payload_inputs, dry_run=True)
         except Exception as exc:
             return {
                 **base,
@@ -1087,10 +1213,64 @@ class MagnificBaseTool(BaseTool, ABC):
             )
         if not job.get("task_id") or not isinstance(job.get("task_id"), str):
             raise ValueError("resume_job must include a non-empty string 'task_id'")
-        validate_https_url(job.get("status_url"), field_name="resume_job.status_url")
+        status_url = validate_https_url(job.get("status_url"), field_name="resume_job.status_url")
+        parsed_status = urlparse(status_url)
+        parsed_base = urlparse(get_base_url())
+        if (
+            parsed_status.username is not None
+            or parsed_status.password is not None
+            or parsed_status.scheme.lower() != parsed_base.scheme.lower()
+            or parsed_status.netloc.lower() != parsed_base.netloc.lower()
+        ):
+            raise ValueError(
+                f"resume_job.status_url origin does not match configured Magnific base URL ({get_base_url()})"
+            )
+        if not parsed_status.path.startswith("/v1/ai/") or ".." in parsed_status.path.split("/"):
+            raise ValueError(
+                "resume_job.status_url path must start with '/v1/ai/' and contain no '..' segments"
+            )
+
+    def _error_result(
+        self,
+        error: str,
+        *,
+        started: float,
+        job: dict[str, Any] | None = None,
+        job_path: Any = None,
+        extra_data: dict[str, Any] | None = None,
+        ambiguous_submit: bool = False,
+        default_status: str | None = None,
+    ) -> ToolResult:
+        data: dict[str, Any] = {"provider": self.provider}
+        if extra_data:
+            data.update(extra_data)
+        if job is not None:
+            try:
+                save_job(job_path, job)
+            except Exception:
+                pass
+            data["resume_job"] = job
+            if job.get("task_id"):
+                data.setdefault("task_id", job["task_id"])
+            status = job.get("status") or default_status
+            if status:
+                data.setdefault("status", status)
+            if job.get("frames_billed") is not None:
+                data["frames_billed"] = job["frames_billed"]
+        if job_path:
+            data["job_path"] = str(job_path)
+        incurred_unknown_cost = job is not None or ambiguous_submit
+        return ToolResult(
+            success=False,
+            error=error,
+            data=data,
+            cost_usd=None if incurred_unknown_cost else 0.0,
+            duration_seconds=round(max(0.0, time.monotonic() - started), 2),
+        )
 
     def execute(self, inputs: dict[str, Any]) -> ToolResult:
         started = time.monotonic()
+        inputs = inputs or {}
         if inputs.get("dry_run"):
             plan_info = self.dry_run(inputs)
             if not plan_info.get("valid"):
@@ -1109,16 +1289,21 @@ class MagnificBaseTool(BaseTool, ABC):
             )
 
         job_path = inputs.get("job_path")
-        poll_timeout = float(inputs.get("poll_timeout", self.default_poll_timeout))
-        poll_interval = float(inputs.get("poll_interval", self.default_poll_interval))
         job: dict[str, Any] | None = None
 
         try:
-            if inputs.get("resume_job") is not None:
-                candidate = load_job(inputs["resume_job"])
+            poll_timeout = _parse_positive_float(
+                inputs, "poll_timeout", self.default_poll_timeout
+            )
+            poll_interval = _parse_positive_float(
+                inputs, "poll_interval", self.default_poll_interval
+            )
+            raw_resume_job = inputs.get("resume_job")
+            if raw_resume_job is not None:
+                candidate = load_job(raw_resume_job)
                 self._validate_resume_job(candidate)
-                if poll_timeout <= 0 or poll_interval <= 0:
-                    raise ValueError("poll_timeout and poll_interval must be positive")
+                if not job_path and isinstance(raw_resume_job, (str, Path)):
+                    job_path = str(raw_resume_job)
                 job = candidate
 
                 needs_poll = (
@@ -1141,8 +1326,6 @@ class MagnificBaseTool(BaseTool, ABC):
                 )
                 job["output_path"] = str(output_path)
             else:
-                if poll_timeout <= 0 or poll_interval <= 0:
-                    raise ValueError("poll_timeout and poll_interval must be positive")
                 plan = self._prepare_submission(inputs, dry_run=False)
                 api_key = require_api_key()
                 client = MagnificClient(api_key=api_key)
@@ -1245,106 +1428,63 @@ class MagnificBaseTool(BaseTool, ABC):
             )
 
         except MagnificPollTimeoutError as exc:
-            assert job is not None
-            job["status"] = exc.last_status
-            save_job(job_path, job)
-            data = {
-                "provider": self.provider,
-                "task_id": job["task_id"],
-                "status": exc.last_status,
-                "resume_job": job,
-                "retryable": True,
-            }
-            if job_path:
-                data["job_path"] = str(job_path)
-            if job.get("frames_billed") is not None:
-                data["frames_billed"] = job["frames_billed"]
-            return ToolResult(
-                success=False,
-                error=str(exc),
-                data=data,
-                cost_usd=None,
-                duration_seconds=round(max(0.0, time.monotonic() - started), 2),
+            if job is not None:
+                job["status"] = exc.last_status
+            return self._error_result(
+                str(exc),
+                started=started,
+                job=job,
+                job_path=job_path,
+                extra_data={
+                    "task_id": exc.task_id,
+                    "status": exc.last_status,
+                    "retryable": True,
+                },
             )
         except MagnificDownloadError as exc:
-            data = {"provider": self.provider, "retryable": True}
-            if job is not None:
-                save_job(job_path, job)
-                data["resume_job"] = job
-                data["task_id"] = job["task_id"]
-                data["status"] = job.get("status", "COMPLETED")
-                if job.get("frames_billed") is not None:
-                    data["frames_billed"] = job["frames_billed"]
-            if job_path:
-                data["job_path"] = str(job_path)
-            return ToolResult(
-                success=False,
-                error=str(exc),
-                data=data,
-                cost_usd=None if job is not None else 0.0,
-                duration_seconds=round(max(0.0, time.monotonic() - started), 2),
+            return self._error_result(
+                str(exc),
+                started=started,
+                job=job,
+                job_path=job_path,
+                extra_data={"retryable": True},
+                default_status="COMPLETED",
             )
         except MagnificTaskFailedError as exc:
-            data = {
-                "provider": self.provider,
-                "task_id": exc.task_id,
-                "status": exc.status,
-                "retryable": False,
-            }
             if job is not None:
                 job["status"] = exc.status
-                save_job(job_path, job)
-                data["resume_job"] = job
-                if job.get("frames_billed") is not None:
-                    data["frames_billed"] = job["frames_billed"]
-            if job_path:
-                data["job_path"] = str(job_path)
-            return ToolResult(
-                success=False,
-                error=str(exc),
-                data=data,
-                cost_usd=None,
-                duration_seconds=round(max(0.0, time.monotonic() - started), 2),
+            return self._error_result(
+                str(exc),
+                started=started,
+                job=job,
+                job_path=job_path,
+                extra_data={
+                    "task_id": exc.task_id,
+                    "status": exc.status,
+                    "retryable": False,
+                },
+                ambiguous_submit=True,
             )
         except MagnificAPIError as exc:
-            data: dict[str, Any] = {
-                "provider": self.provider,
-                "retryable": exc.retryable,
-            }
+            extra: dict[str, Any] = {"retryable": exc.retryable}
             if exc.status_code is not None:
-                data["status_code"] = exc.status_code
+                extra["status_code"] = exc.status_code
             if exc.request_id is not None:
-                data["request_id"] = exc.request_id
+                extra["request_id"] = exc.request_id
             if exc.invalid_params is not None:
-                data["invalid_params"] = exc.invalid_params
-            if job is not None:
-                save_job(job_path, job)
-                data["resume_job"] = job
-                data["task_id"] = job["task_id"]
-                if job.get("frames_billed") is not None:
-                    data["frames_billed"] = job["frames_billed"]
-            if job_path:
-                data["job_path"] = str(job_path)
-            incurred_unknown_cost = job is not None or exc.ambiguous_submit
-            return ToolResult(
-                success=False,
-                error=str(exc),
-                data=data,
-                cost_usd=None if incurred_unknown_cost else 0.0,
-                duration_seconds=round(max(0.0, time.monotonic() - started), 2),
+                extra["invalid_params"] = exc.invalid_params
+            return self._error_result(
+                str(exc),
+                started=started,
+                job=job,
+                job_path=job_path,
+                extra_data=extra,
+                ambiguous_submit=exc.ambiguous_submit,
             )
-        except (ValueError, MagnificError) as exc:
-            data = {"provider": self.provider}
-            if job is not None:
-                save_job(job_path, job)
-                data["resume_job"] = job
-                data["task_id"] = job["task_id"]
-            if job_path:
-                data["job_path"] = str(job_path)
-            return ToolResult(
-                success=False,
-                error=str(exc),
-                data=data,
-                cost_usd=None if job is not None else 0.0,
-                duration_seconds=round(max(0.0, time.monotonic() - started), 2),
+        except Exception as exc:
+            return self._error_result(
+                str(exc),
+                started=started,
+                job=job,
+                job_path=job_path,
             )

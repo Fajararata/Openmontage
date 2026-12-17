@@ -8,16 +8,26 @@ from __future__ import annotations
 
 import json
 import os
-from collections import deque
 from pathlib import Path
 from typing import Any
 
 import pytest
 from requests.exceptions import ConnectionError as RequestsConnectionError
 
+from tests.contracts._magnific_fakes import (
+    FakeClock,
+    FakeRequests,
+    FakeResponse,
+    fake_clock,
+    fake_http,
+    freepik_fallback_env,
+    magnific_env,
+    no_magnific_env,
+)
 from tools import magnific_client
 from tools.base_tool import (
     BaseTool,
+    DependencyError,
     ExecutionMode,
     ResumeSupport,
     ToolRuntime,
@@ -29,137 +39,6 @@ from tools.provider_pricing import PriceQuoteRequired
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTRACT_PATH = REPO_ROOT / "tools" / "provider_contracts" / "magnific_upscaler.json"
-
-
-class FakeResponse:
-    def __init__(
-        self,
-        status_code: int = 200,
-        json_data: Any = None,
-        *,
-        headers: dict[str, str] | None = None,
-        text: str = "",
-        content: bytes = b"",
-        reason: str = "OK",
-    ):
-        self.status_code = status_code
-        self._json = json_data
-        self.headers = dict(headers or {})
-        self.text = text or (json.dumps(json_data) if json_data is not None else "")
-        self.content = content
-        self.reason = reason
-
-    def json(self) -> Any:
-        if self._json is None:
-            raise ValueError("no json body")
-        return self._json
-
-
-class FakeRequests:
-    """Routes (method, url-substring) to queued responses or exceptions and records calls."""
-
-    def __init__(self, *, on_request=None):
-        self.calls: list[dict[str, Any]] = []
-        self._routes: list[tuple[str, str, deque]] = []
-        self._on_request = on_request
-
-    def add(self, method: str, contains: str, *items) -> None:
-        wrapped = [
-            item
-            if isinstance(item, (FakeResponse, BaseException))
-            else FakeResponse(200, item)
-            for item in items
-        ]
-        self._routes.append((method.upper(), contains, deque(wrapped)))
-
-    def _respond(self, method: str, url: str, **kwargs):
-        record = {"method": method.upper(), "url": url, **kwargs}
-        if "data" in record and hasattr(record["data"], "read"):
-            stream = record["data"]
-            pos = stream.tell() if hasattr(stream, "tell") else None
-            record["data"] = stream.read()
-            if pos is not None and hasattr(stream, "seek"):
-                stream.seek(pos)
-        self.calls.append(record)
-        if self._on_request is not None:
-            self._on_request(method.upper(), url, kwargs)
-        for route_method, contains, queue in self._routes:
-            if route_method == method.upper() and contains in url:
-                if not queue:
-                    raise AssertionError(f"No more fake responses for {method} {url}")
-                item = queue.popleft() if len(queue) > 1 else queue[0]
-                if isinstance(item, BaseException):
-                    raise item
-                return item
-        raise AssertionError(f"Unexpected HTTP call: {method} {url}")
-
-    def request(self, method: str, url: str, **kwargs):
-        return self._respond(method, url, **kwargs)
-
-    def get(self, url: str, **kwargs):
-        return self._respond("GET", url, **kwargs)
-
-    def put(self, url: str, **kwargs):
-        return self._respond("PUT", url, **kwargs)
-
-    def by(self, method: str, contains: str = "") -> list[dict[str, Any]]:
-        return [
-            c
-            for c in self.calls
-            if c["method"] == method.upper() and contains in c["url"]
-        ]
-
-
-class FakeClock:
-    """Deterministic monotonic clock and sleep recorder."""
-
-    def __init__(self, start: float = 100.0):
-        self.now = start
-        self.sleeps: list[float] = []
-
-    def monotonic(self) -> float:
-        return self.now
-
-    def sleep(self, seconds: float) -> None:
-        self.sleeps.append(seconds)
-        self.now += max(0.0, seconds)
-
-    def time(self) -> float:
-        return self.now
-
-    def strftime(self, fmt: str, *_args) -> str:
-        return "2026-12-17T12:00:00Z"
-
-    def gmtime(self, *_args):
-        return None
-
-
-@pytest.fixture()
-def fake_clock(monkeypatch):
-    clock = FakeClock()
-    monkeypatch.setattr(magnific_client, "time", clock)
-    return clock
-
-
-@pytest.fixture()
-def fake_http(monkeypatch, fake_clock):
-    fake = FakeRequests()
-    monkeypatch.setattr(magnific_client, "requests", fake)
-    return fake
-
-
-@pytest.fixture()
-def magnific_env(monkeypatch):
-    monkeypatch.setenv("MAGNIFIC_API_KEY", "mag-test-key")
-    monkeypatch.delenv("FREEPIK_API_KEY", raising=False)
-    monkeypatch.delenv("MAGNIFIC_API_BASE_URL", raising=False)
-
-
-@pytest.fixture()
-def no_magnific_env(monkeypatch):
-    monkeypatch.delenv("MAGNIFIC_API_KEY", raising=False)
-    monkeypatch.delenv("FREEPIK_API_KEY", raising=False)
-    monkeypatch.delenv("MAGNIFIC_API_BASE_URL", raising=False)
 
 
 class TestVideoContractsAndDiscovery:
@@ -2060,6 +1939,180 @@ class TestCrossModeValidation:
         assert result.cost_usd == 0.0
         assert "additional properties" in (result.error or "").lower(), result.error
         assert fake_http.calls == []
+
+
+class TestVideoSecurityAndUploadIntegrity:
+    def test_upload_init_disables_redirects_and_rejects_302_and_put_rejects_304(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        clip = tmp_path / "clip.mp4"
+        clip.write_bytes(b"video-bytes")
+
+        # 302 on authenticated upload init POST
+        fake_http.add(
+            "POST",
+            "/v1/ai/uploads/request-url",
+            FakeResponse(302, headers={"Location": "https://evil.example.com/leak"}),
+        )
+        r_init = MagnificVideoUpscale().execute({"input_path": str(clip)})
+        assert r_init.success is False
+        assert "302" in (r_init.error or "")
+        inits = fake_http.by("POST", "/v1/ai/uploads/request-url")
+        assert len(inits) == 1
+        assert inits[0].get("allow_redirects") is False
+
+        # 304 on unauthenticated PUT
+        fake_http.calls.clear()
+        fake_http._routes.clear()
+        fake_http.add("POST", "/v1/ai/uploads/request-url", _upload_response("video/mp4"))
+        fake_http.add("PUT", UPLOAD_PUT_URL, FakeResponse(304))
+        r_put = MagnificVideoUpscale().execute({"input_path": str(clip)})
+        assert r_put.success is False
+        assert "304" in (r_put.error or "")
+        assert fake_http.by("POST", "/v1/ai/video-upscaler") == []
+
+    def test_video_default_output_path_sanitizes_traversal_task_id(
+        self, magnific_env, fake_http, tmp_path, monkeypatch
+    ):
+        work_dir = tmp_path / "video_workdir"
+        work_dir.mkdir()
+        monkeypatch.chdir(work_dir)
+        evil_id = "../../escaped_video"
+
+        fake_http.add(
+            "POST",
+            "/v1/ai/video-upscaler",
+            {"data": {"task_id": evil_id, "status": "CREATED", "generated": []}},
+        )
+        fake_http.add(
+            "GET",
+            "/v1/ai/video-upscaler/",
+            {"data": {"task_id": evil_id, "status": "COMPLETED", "generated": [CDN_MP4_URL]}},
+        )
+        fake_http.add(
+            "GET",
+            CDN_MP4_URL,
+            FakeResponse(200, content=b"mp4-safe", headers={"Content-Type": "video/mp4"}),
+        )
+
+        result = MagnificVideoUpscale().execute(
+            {"input_url": "https://assets.example.com/clip.mp4"}
+        )
+        assert result.success, result.error
+        raw_out = result.data["output_path"]
+        assert "/" not in raw_out and "\\" not in raw_out and ".." not in raw_out
+        saved = Path(raw_out).resolve()
+        assert saved.parent == work_dir.resolve()
+        assert saved.name == "magnific_standard_escaped_video.mp4"
+        assert saved.read_bytes() == b"mp4-safe"
+
+    def test_keyless_video_execute_makes_zero_http_calls_with_api_key_hint(
+        self, no_magnific_env, fake_http
+    ):
+        result = MagnificVideoUpscale().execute(
+            {"input_url": "https://assets.example.com/clip.mp4"}
+        )
+        assert result.success is False
+        assert result.cost_usd == 0.0
+        assert "MAGNIFIC_API_KEY" in (result.error or "")
+        assert fake_http.calls == []
+
+    def test_video_check_dependencies_supports_freepik_fallback(
+        self, no_magnific_env, monkeypatch
+    ):
+        tool = MagnificVideoUpscale()
+        with pytest.raises(DependencyError, match="MAGNIFIC_API_KEY"):
+            tool.check_dependencies()
+        monkeypatch.setenv("FREEPIK_API_KEY", "fpk-video-key")
+        tool.check_dependencies()
+        assert tool.get_status() == ToolStatus.AVAILABLE
+
+    def test_streaming_upload_branch_for_file_over_16_mib(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        large_clip = tmp_path / "large_sparse.mp4"
+        size_bytes = magnific_client.UPLOAD_STREAM_THRESHOLD_BYTES + 1024
+        with large_clip.open("wb") as fh:
+            fh.truncate(size_bytes)
+
+        out = tmp_path / "large_out.mp4"
+        fake_http.add("POST", "/v1/ai/uploads/request-url", _upload_response("video/mp4"))
+        fake_http.add("PUT", UPLOAD_PUT_URL, FakeResponse(200))
+        fake_http.add("POST", "/v1/ai/video-upscaler", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/video-upscaler/{VIDEO_TASK_ID}",
+            _task_envelope("COMPLETED", generated=[CDN_MP4_URL]),
+        )
+        fake_http.add(
+            "GET",
+            CDN_MP4_URL,
+            FakeResponse(200, content=b"upscaled-large", headers={"Content-Type": "video/mp4"}),
+        )
+
+        result = MagnificVideoUpscale().execute(
+            {"input_path": str(large_clip), "output_path": str(out)}
+        )
+        assert result.success, result.error
+        puts = fake_http.by("PUT", UPLOAD_PUT_URL)
+        assert len(puts) == 1
+        assert puts[0]["data_is_stream"] is True
+        assert puts[0]["data_size"] == size_bytes
+        assert "x-magnific-api-key" not in {k.lower() for k in puts[0]["headers"]}
+
+    def test_video_input_schema_includes_webhook_url_and_mode_applicability_notes(self):
+        props = MagnificVideoUpscale.input_schema["properties"]
+        assert "webhook_url" in props
+        for field in ("creativity", "flavor"):
+            desc = props[field].get("description", "")
+            assert "standard" in desc.lower() and "turbo" in desc.lower(), (
+                f"{field} missing mode note: {desc!r}"
+            )
+        for field in ("fps_boost", "sharpen", "smart_grain", "output_format"):
+            desc = props[field].get("description", "")
+            assert "precision" in desc.lower(), f"{field} missing mode note: {desc!r}"
+
+    @pytest.mark.parametrize(
+        "bad_webhook",
+        ["https://", "https://bad url", "https://hooks.example.com/bad path"],
+    )
+    def test_video_malformed_webhook_url_rejected_before_http(
+        self, magnific_env, fake_http, bad_webhook
+    ):
+        res = MagnificVideoUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/clip.mp4",
+                "webhook_url": bad_webhook,
+            }
+        )
+        assert res.success is False
+        assert res.cost_usd == 0.0
+        assert "webhook_url" in (res.error or "").lower()
+        assert fake_http.calls == []
+
+    @pytest.mark.parametrize(
+        "override_value",
+        [
+            "http://insecure.example.com/evil.mp4",
+            "https://attacker.example.com/other.mp4",
+        ],
+    )
+    def test_video_provider_params_cannot_override_video_field(
+        self, magnific_env, fake_http, override_value
+    ):
+        res = MagnificVideoUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/clip.mp4",
+                "provider_params": {"video": override_value},
+            }
+        )
+        assert res.success is False
+        assert res.cost_usd == 0.0
+        assert "video" in (res.error or "").lower()
+        assert fake_http.calls == []
+
+
+
 
 
 
