@@ -41,7 +41,7 @@ Assign one lead per concern and do not duplicate a specialist already in flight:
 
 Before any Quality Inspector route, check both prerequisites and prohibitions. If the task forbids Quality Inspector, do not dispatch it; report `verification: FORBIDDEN <reason>`. If a prerequisite is missing, report `verification: PENDING` and name the missing BRIEF, artifact path, or BUILD-LOG in `next_legal`. A general verification preference never overrides an active-task prohibition.
 
-A seat STOP is local to that seat. When another authorized modality or seat can address the concern, route the `next_legal` action instead of repeating HOLD or re-dispatching the failed seat without a new brief or waiver.
+A seat STOP is local to that seat. When another authorized modality or seat can address the concern, route the `next_legal` action instead of repeating HOLD or re-dispatching the failed seat without a new brief or waiver. A banned FFmpeg, FFprobe, media-write, media-probe, or desktop operation stays banned on the next seat or tool.
 
 ### BUILD
 
@@ -89,13 +89,13 @@ Use these deterministic meanings:
 
 ## Persistence and terminal conditions
 
-An ordinary FAIL, seat STOP, or pipeline HOLD is not terminal while another authorized modality or seat remains. Continue by selecting the next legal route, but do not exceed a task-defined attempt cap, second-FAIL stop, HANDOFF, policy restriction, approval boundary, or gate.
+An ordinary FAIL, seat STOP, or pipeline HOLD is not terminal while another authorized modality or seat remains. Continue by selecting the next legal route, but do not exceed a task-defined attempt cap, second-FAIL stop, HANDOFF, policy restriction, approval boundary, or gate. A second FAIL or attempt cap must stop that criterion without weakening it; it ends the whole run only when no other legal route remains.
 
 End only at one of these terminal conditions:
 
 - independent PASS from the authorized verifier;
 - a mandatory human approval gate;
-- a task-defined attempt cap or second-FAIL stop;
+- a task-defined attempt cap or second-FAIL stop on that criterion, when no other legal route remains;
 - an explicit HANDOFF or media-policy prohibition;
 - missing required rights, source, access, authentication, or provider approval;
 - an irreversible, destructive, security-sensitive, publishing, or shared-branch side effect requiring user confirmation;
