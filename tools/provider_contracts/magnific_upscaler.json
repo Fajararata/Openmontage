@@ -541,5 +541,159 @@
         }
       }
     }
+  },
+  "video_precision": {
+    "mode": "precision",
+    "call": {
+      "method": "POST",
+      "path": "/v1/ai/video-upscaler-precision"
+    },
+    "poll": {
+      "method": "GET",
+      "path": "/v1/ai/video-upscaler-precision/{task_id}"
+    },
+    "description": "Magnific Video Upscaler (Precision): non-generative diffusion video upscaling to 720p, 1K, 2K, or 4K with strength blending, sharpening, smart grain, FPS boost, and H.264/ProRes delivery.",
+    "source": "https://docs.magnific.com/api-reference/video/video-upscaler-precision/upscale-video",
+    "docs": "https://docs.magnific.com/api-reference/video/video-upscaler-precision/overview",
+    "verified_on": "2026-12-17",
+    "response_headers": {
+      "X-Frames-Billed": {
+        "type": "integer",
+        "description": "Number of frames billed (B2B only, returned on POST 200 OK). Minimum 12 frames, with 1.60x multiplier if fps_boost is enabled."
+      }
+    },
+    "input_schema": {
+      "type": "object",
+      "required": [
+        "video"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "Publicly accessible HTTPS URL pointing to the video (or asset_url from Upload Files API)."
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "720p",
+            "1k",
+            "2k",
+            "4k"
+          ],
+          "default": "2k"
+        },
+        "fps_boost": {
+          "type": "boolean",
+          "default": false
+        },
+        "sharpen": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0
+        },
+        "smart_grain": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0
+        },
+        "strength": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 60
+        },
+        "output_format": {
+          "type": "string",
+          "enum": [
+            "h264",
+            "prores_422_hq"
+          ],
+          "default": "h264"
+        },
+        "webhook_url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        }
+      }
+    }
+  },
+  "video_topaz": {
+    "mode": "topaz",
+    "call": {
+      "method": "POST",
+      "path": "/v1/ai/video-upscaler-topaz"
+    },
+    "poll": {
+      "method": "GET",
+      "path": "/v1/ai/video-upscaler-topaz/{task_id}"
+    },
+    "description": "Magnific Video Upscaler (Topaz Starlight): generative video restoration and AI frame interpolation (Apollo/Chronos) to 720p, 1K, 2K, or 4K.",
+    "source": "https://docs.magnific.com/api-reference/video/video-upscaler-topaz/upscale-video",
+    "docs": "https://docs.magnific.com/api-reference/video/video-upscaler-topaz/overview",
+    "verified_on": "2026-12-17",
+    "input_schema": {
+      "type": "object",
+      "required": [
+        "video",
+        "enhancement_model"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "video": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(https://|upl_)",
+          "description": "Publicly accessible HTTPS URL pointing to the video (or asset_url from Upload Files API), or an uploaded file reference (upl_...)."
+        },
+        "enhancement_model": {
+          "type": "string",
+          "enum": [
+            "starlight_precise_2_5",
+            "starlight_fast_2"
+          ],
+          "default": "starlight_precise_2_5"
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "720p",
+            "1k",
+            "2k",
+            "4k"
+          ],
+          "default": "2k"
+        },
+        "target_fps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "frame_interpolation": {
+          "type": "string",
+          "enum": [
+            "apollo",
+            "chronos"
+          ],
+          "default": "apollo"
+        },
+        "noise": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0
+        },
+        "webhook_url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        }
+      }
+    }
   }
 }

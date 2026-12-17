@@ -1256,6 +1256,8 @@ class MagnificBaseTool(BaseTool, ABC):
             }
             if job_path:
                 data["job_path"] = str(job_path)
+            if job.get("frames_billed") is not None:
+                data["frames_billed"] = job["frames_billed"]
             return ToolResult(
                 success=False,
                 error=str(exc),
@@ -1270,6 +1272,8 @@ class MagnificBaseTool(BaseTool, ABC):
                 data["resume_job"] = job
                 data["task_id"] = job["task_id"]
                 data["status"] = job.get("status", "COMPLETED")
+                if job.get("frames_billed") is not None:
+                    data["frames_billed"] = job["frames_billed"]
             if job_path:
                 data["job_path"] = str(job_path)
             return ToolResult(
@@ -1290,6 +1294,8 @@ class MagnificBaseTool(BaseTool, ABC):
                 job["status"] = exc.status
                 save_job(job_path, job)
                 data["resume_job"] = job
+                if job.get("frames_billed") is not None:
+                    data["frames_billed"] = job["frames_billed"]
             if job_path:
                 data["job_path"] = str(job_path)
             return ToolResult(
@@ -1314,6 +1320,8 @@ class MagnificBaseTool(BaseTool, ABC):
                 save_job(job_path, job)
                 data["resume_job"] = job
                 data["task_id"] = job["task_id"]
+                if job.get("frames_billed") is not None:
+                    data["frames_billed"] = job["frames_billed"]
             if job_path:
                 data["job_path"] = str(job_path)
             incurred_unknown_cost = job is not None or exc.ambiguous_submit

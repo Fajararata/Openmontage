@@ -26,10 +26,14 @@ from tools.magnific_client import (
 VIDEO_MODE_ROUTES: dict[str, str] = {
     "standard": "video_standard",
     "turbo": "video_turbo",
+    "precision": "video_precision",
+    "topaz": "video_topaz",
 }
 
 # Route-specific required defaults populated before caller inputs / provider_params.
-VIDEO_MODE_DEFAULTS: dict[str, dict[str, Any]] = {}
+VIDEO_MODE_DEFAULTS: dict[str, dict[str, Any]] = {
+    "topaz": {"enhancement_model": "starlight_precise_2_5"},
+}
 
 PENDING_UPLOAD_PLACEHOLDER_URL = "https://uploads.magnific.local/pending-upload"
 
@@ -48,11 +52,13 @@ class MagnificVideoUpscale(MagnificBaseTool):
         "url_input": True,
         "native_upload": True,
         "prores_output": True,
+        "frame_interpolation": True,
         "resume_from_checkpoint": True,
     }
     best_for = [
         "cloud video upscaling to 720p, 1K, 2K, or 4K without a local GPU",
-        "H.264 and Apple ProRes 422 HQ video mastering via Magnific Standard or Turbo",
+        "H.264 and Apple ProRes 422 HQ video mastering via Standard, Turbo, or Precision",
+        "non-generative archival/documentary restoration (Precision) and Topaz Starlight AI frame interpolation",
     ]
     not_good_for = [
         "still images (use magnific_image_upscale or upscale)",
@@ -90,9 +96,12 @@ class MagnificVideoUpscale(MagnificBaseTool):
             },
             "mode": {
                 "type": "string",
-                "enum": ["standard", "turbo"],
+                "enum": ["standard", "turbo", "precision", "topaz"],
                 "default": "standard",
-                "description": "Magnific video upscaler mode.",
+                "description": (
+                    "Magnific video upscaler mode: 'standard', 'turbo', 'precision' "
+                    "(non-generative diffusion with strength blending), or 'topaz' (Starlight)."
+                ),
             },
             "resolution": {
                 "type": "string",
@@ -103,6 +112,16 @@ class MagnificVideoUpscale(MagnificBaseTool):
             "fps_boost": {"type": "boolean", "default": False},
             "sharpen": {"type": "integer", "minimum": 0, "maximum": 100, "default": 0},
             "smart_grain": {"type": "integer", "minimum": 0, "maximum": 100, "default": 0},
+            "strength": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "default": 60,
+                "description": (
+                    "Precision mode only: blend between original (0) and fully upscaled (100); "
+                    "ignored by the API when fps_boost is enabled."
+                ),
+            },
             "flavor": {
                 "type": "string",
                 "enum": ["vivid", "natural"],
@@ -112,6 +131,34 @@ class MagnificVideoUpscale(MagnificBaseTool):
                 "type": "string",
                 "enum": ["h264", "prores_422_hq"],
                 "default": "h264",
+            },
+            "enhancement_model": {
+                "type": "string",
+                "enum": ["starlight_precise_2_5", "starlight_fast_2"],
+                "default": "starlight_precise_2_5",
+                "description": "Topaz mode only: Starlight enhancement model.",
+            },
+            "target_fps": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 60,
+                "description": (
+                    "Topaz mode only: target frame rate (1-60; frame interpolation requires "
+                    "at least 15 fps). Omit to preserve source frame rate."
+                ),
+            },
+            "frame_interpolation": {
+                "type": "string",
+                "enum": ["apollo", "chronos"],
+                "default": "apollo",
+                "description": "Topaz mode only: AI frame interpolation model.",
+            },
+            "noise": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "default": 0,
+                "description": "Topaz mode only: noise control slider (0-1).",
             },
             "provider_params": {
                 "type": "object",
@@ -135,6 +182,8 @@ class MagnificVideoUpscale(MagnificBaseTool):
         mode = (inputs or {}).get("mode") or "standard"
         if mode == "turbo":
             return 120.0
+        if mode == "topaz":
+            return 360.0
         return 240.0
 
     def _prepare_submission(

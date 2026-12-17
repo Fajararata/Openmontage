@@ -1,4 +1,4 @@
-"""Offline contract tests for Magnific native upload and video upscaler (standard & turbo).
+"""Offline contract tests for Magnific native upload and video upscaler (all 4 modes).
 
 Every external HTTP call is faked at the ``tools.magnific_client.requests`` seam
 and polling timing uses a deterministic fake monotonic clock.
@@ -1038,6 +1038,1032 @@ class TestVideoCheckpointAndResume:
         assert result.cost_usd == 0.0
         assert "does not belong" in (result.error or "")
         assert fake_http.calls == []
+
+
+class TestVideoPrecisionMode:
+    def test_contract_file_pins_verified_video_precision_schema(self):
+        contract = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
+        precision = contract["video_precision"]
+
+        assert precision["mode"] == "precision"
+        assert precision["call"] == {"method": "POST", "path": "/v1/ai/video-upscaler-precision"}
+        assert precision["poll"] == {
+            "method": "GET",
+            "path": "/v1/ai/video-upscaler-precision/{task_id}",
+        }
+        assert precision["verified_on"] == "2026-12-17"
+        assert "docs.magnific.com" in precision["source"]
+
+        schema = precision["input_schema"]
+        assert schema["additionalProperties"] is False
+        assert schema["required"] == ["video"]
+        props = schema["properties"]
+        assert set(props.keys()) == {
+            "video",
+            "resolution",
+            "fps_boost",
+            "sharpen",
+            "smart_grain",
+            "strength",
+            "output_format",
+            "webhook_url",
+        }
+        assert props["resolution"]["enum"] == ["720p", "1k", "2k", "4k"]
+        assert props["strength"] == {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 60,
+        }
+        assert props["output_format"]["enum"] == ["h264", "prores_422_hq"]
+        assert "creativity" not in props
+        assert "flavor" not in props
+
+    def test_precision_dry_run_resolves_endpoint_and_upload_requirement_without_http(
+        self, no_magnific_env, fake_http, tmp_path
+    ):
+        clip = tmp_path / "archival.mov"
+        clip.write_bytes(b"quicktime-bytes")
+        tool = MagnificVideoUpscale()
+
+        local_plan = tool.dry_run(
+            {
+                "input_path": str(clip),
+                "mode": "precision",
+                "resolution": "4k",
+                "strength": 75,
+                "output_format": "prores_422_hq",
+            }
+        )
+        assert fake_http.calls == []
+        assert local_plan["valid"] is True
+        assert local_plan["estimated_cost_usd"] is None
+        assert local_plan["cost_status"] == "quote_required"
+        assert local_plan["mode"] == "precision"
+        assert (
+            local_plan["endpoint"]
+            == "https://api.magnific.com/v1/ai/video-upscaler-precision"
+        )
+        assert (
+            local_plan["status_endpoint"]
+            == "https://api.magnific.com/v1/ai/video-upscaler-precision/{task_id}"
+        )
+        assert local_plan["requires_upload"] is True
+
+        url_result = tool.execute(
+            {
+                "input_url": "https://assets.example.com/archival.mp4",
+                "mode": "precision",
+                "strength": 40,
+                "dry_run": True,
+            }
+        )
+        assert fake_http.calls == []
+        assert url_result.success, url_result.error
+        assert url_result.cost_usd == 0.0
+        assert url_result.data["dry_run"] is True
+        assert url_result.data["estimated_cost_usd"] is None
+        assert url_result.data["cost_status"] == "quote_required"
+        assert (
+            url_result.data["endpoint"]
+            == "https://api.magnific.com/v1/ai/video-upscaler-precision"
+        )
+        assert url_result.data["requires_upload"] is False
+
+    def test_precision_mode_submits_polls_and_captures_x_frames_billed(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        out = tmp_path / "out" / "precision_4k.mp4"
+        job_path = tmp_path / "jobs" / "precision.json"
+
+        fake_http.add(
+            "POST",
+            "/v1/ai/video-upscaler-precision",
+            FakeResponse(
+                200,
+                _task_envelope("CREATED"),
+                headers={"X-Frames-Billed": "192"},
+            ),
+        )
+        fake_http.add(
+            "GET",
+            f"/v1/ai/video-upscaler-precision/{VIDEO_TASK_ID}",
+            _task_envelope("IN_PROGRESS"),
+            _task_envelope("COMPLETED", generated=[CDN_MP4_URL]),
+        )
+        fake_http.add(
+            "GET",
+            CDN_MP4_URL,
+            FakeResponse(
+                200,
+                content=b"precision-upscaled-mp4",
+                headers={"Content-Type": "video/mp4"},
+            ),
+        )
+
+        result = MagnificVideoUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/doc_clip.mp4",
+                "output_path": str(out),
+                "mode": "precision",
+                "resolution": "4k",
+                "fps_boost": True,
+                "sharpen": 30,
+                "smart_grain": 15,
+                "strength": 80,
+                "output_format": "h264",
+                "provider_params": {"webhook_url": "https://hooks.example.com/precision"},
+                "job_path": str(job_path),
+            }
+        )
+
+        assert result.success, result.error
+        assert result.cost_usd is None
+        assert out.read_bytes() == b"precision-upscaled-mp4"
+
+        posts = fake_http.by("POST", "/v1/ai/video-upscaler-precision")
+        assert len(posts) == 1
+        assert posts[0]["url"] == "https://api.magnific.com/v1/ai/video-upscaler-precision"
+        assert posts[0]["headers"]["x-magnific-api-key"] == "mag-test-key"
+        assert posts[0]["json"] == {
+            "video": "https://assets.example.com/doc_clip.mp4",
+            "resolution": "4k",
+            "fps_boost": True,
+            "sharpen": 30,
+            "smart_grain": 15,
+            "strength": 80,
+            "output_format": "h264",
+            "webhook_url": "https://hooks.example.com/precision",
+        }
+
+        polls = fake_http.by("GET", f"/v1/ai/video-upscaler-precision/{VIDEO_TASK_ID}")
+        assert len(polls) == 2
+
+        assert result.data["mode"] == "precision"
+        assert result.data["frames_billed"] == 192
+        assert result.data["resume_job"]["frames_billed"] == 192
+        assert result.data["cost_status"] == "unquoted"
+        assert result.data["billing_model"] == "credits"
+        assert result.model == "magnific:precision"
+
+        saved_checkpoint = json.loads(job_path.read_text(encoding="utf-8"))
+        assert saved_checkpoint["frames_billed"] == 192
+        assert saved_checkpoint["mode"] == "precision"
+
+    def test_precision_mode_omits_frames_billed_when_header_absent(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        out = tmp_path / "precision_no_header.mp4"
+        fake_http.add("POST", "/v1/ai/video-upscaler-precision", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/video-upscaler-precision/{VIDEO_TASK_ID}",
+            _task_envelope("COMPLETED", generated=[CDN_MP4_URL]),
+        )
+        fake_http.add(
+            "GET",
+            CDN_MP4_URL,
+            FakeResponse(200, content=b"mp4-data", headers={"Content-Type": "video/mp4"}),
+        )
+
+        result = MagnificVideoUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/clip.mp4",
+                "output_path": str(out),
+                "mode": "precision",
+            }
+        )
+
+        assert result.success, result.error
+        assert "frames_billed" not in result.data
+        assert "frames_billed" not in result.data["resume_job"]
+
+    def test_precision_local_upload_and_prores_multi_artifact_delivery(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        src = tmp_path / "archival_clip.mov"
+        src.write_bytes(b"raw-archival-mov")
+        out = tmp_path / "masters" / "archival_4k.mov"
+        generated = [CDN_MP4_URL, CDN_MOV_URL]
+
+        fake_http.add("POST", "/v1/ai/uploads/request-url", _upload_response("video/quicktime"))
+        fake_http.add("PUT", UPLOAD_PUT_URL, FakeResponse(200))
+        fake_http.add(
+            "POST",
+            "/v1/ai/video-upscaler-precision",
+            FakeResponse(
+                200,
+                _task_envelope("CREATED"),
+                headers={"x-frames-billed": "120"},
+            ),
+        )
+        fake_http.add(
+            "GET",
+            f"/v1/ai/video-upscaler-precision/{VIDEO_TASK_ID}",
+            _task_envelope("COMPLETED", generated=generated),
+        )
+        fake_http.add(
+            "GET",
+            CDN_MOV_URL,
+            FakeResponse(
+                200,
+                content=b"PRECISION-PRORES-MASTER",
+                headers={"Content-Type": "video/quicktime"},
+            ),
+        )
+        fake_http.add(
+            "GET",
+            CDN_MP4_URL,
+            FakeResponse(
+                200,
+                content=b"PRECISION-H264-PREVIEW",
+                headers={"Content-Type": "video/mp4"},
+            ),
+        )
+
+        result = MagnificVideoUpscale().execute(
+            {
+                "input_path": str(src),
+                "output_path": str(out),
+                "mode": "precision",
+                "resolution": "4k",
+                "strength": 65,
+                "output_format": "prores_422_hq",
+            }
+        )
+
+        assert result.success, result.error
+        assert result.cost_usd is None
+        assert out.read_bytes() == b"PRECISION-PRORES-MASTER"
+        assert len(result.data["output_paths"]) == 2
+        companion = Path(result.data["output_paths"][1])
+        assert companion.suffix == ".mp4"
+        assert companion.read_bytes() == b"PRECISION-H264-PREVIEW"
+        assert result.data["primary_output_path"] == str(out)
+        assert result.data["generated_urls"] == generated
+        assert result.data["format"] == "video/quicktime"
+        assert result.data["frames_billed"] == 120
+        assert result.artifacts == [str(out), str(companion)]
+
+        put_calls = fake_http.by("PUT")
+        assert len(put_calls) == 1
+        assert put_calls[0]["data"] == b"raw-archival-mov"
+        assert "x-magnific-api-key" not in {k.lower() for k in put_calls[0]["headers"]}
+
+        submit_calls = fake_http.by("POST", "/v1/ai/video-upscaler-precision")
+        assert len(submit_calls) == 1
+        assert submit_calls[0]["json"] == {
+            "video": UPLOAD_ASSET_URL,
+            "resolution": "4k",
+            "strength": 65,
+            "output_format": "prores_422_hq",
+        }
+
+    def test_precision_poll_timeout_and_resume_preserves_frames_billed_without_resubmit(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        src = tmp_path / "doc.mp4"
+        src.write_bytes(b"doc-mp4-bytes")
+        out = tmp_path / "doc_precision.mov"
+        job_path = tmp_path / "jobs" / "precision_timeout.json"
+
+        fake_http.add("POST", "/v1/ai/uploads/request-url", _upload_response("video/mp4"))
+        fake_http.add("PUT", UPLOAD_PUT_URL, FakeResponse(200))
+        fake_http.add(
+            "POST",
+            "/v1/ai/video-upscaler-precision",
+            FakeResponse(
+                200,
+                _task_envelope("CREATED"),
+                headers={"X-Frames-Billed": "240"},
+            ),
+        )
+        fake_http.add(
+            "GET",
+            f"/v1/ai/video-upscaler-precision/{VIDEO_TASK_ID}",
+            _task_envelope("IN_PROGRESS"),
+        )
+
+        first = MagnificVideoUpscale().execute(
+            {
+                "input_path": str(src),
+                "output_path": str(out),
+                "mode": "precision",
+                "output_format": "prores_422_hq",
+                "job_path": str(job_path),
+                "poll_timeout": 2.5,
+                "poll_interval": 1.0,
+            }
+        )
+
+        assert first.success is False
+        assert first.cost_usd is None
+        assert job_path.exists()
+        assert first.data["frames_billed"] == 240
+        assert first.data["resume_job"]["frames_billed"] == 240
+        assert first.data["resume_job"]["mode"] == "precision"
+        assert (
+            first.data["resume_job"]["status_url"]
+            == f"https://api.magnific.com/v1/ai/video-upscaler-precision/{VIDEO_TASK_ID}"
+        )
+
+        # Resume from saved job_path: no upload, no POST; frames_billed preserved on completion
+        fake_http.calls.clear()
+        fake_http._routes.clear()
+        fake_http.add(
+            "GET",
+            f"/v1/ai/video-upscaler-precision/{VIDEO_TASK_ID}",
+            _task_envelope("COMPLETED", generated=[CDN_MP4_URL, CDN_MOV_URL]),
+        )
+        fake_http.add(
+            "GET",
+            CDN_MOV_URL,
+            FakeResponse(200, content=b"resumed-precision-mov", headers={"Content-Type": "video/quicktime"}),
+        )
+        fake_http.add(
+            "GET",
+            CDN_MP4_URL,
+            FakeResponse(200, content=b"resumed-precision-mp4", headers={"Content-Type": "video/mp4"}),
+        )
+
+        resumed = MagnificVideoUpscale().execute(
+            {
+                "resume_job": str(job_path),
+                "poll_timeout": 30.0,
+            }
+        )
+
+        assert resumed.success, resumed.error
+        assert resumed.cost_usd is None
+        assert out.read_bytes() == b"resumed-precision-mov"
+        assert resumed.data["frames_billed"] == 240
+        assert resumed.data["resume_job"]["frames_billed"] == 240
+        assert len(resumed.data["output_paths"]) == 2
+        assert fake_http.by("POST") == []
+        assert fake_http.by("PUT") == []
+        assert len(fake_http.by("GET", f"/v1/ai/video-upscaler-precision/{VIDEO_TASK_ID}")) == 1
+
+    def test_precision_download_failure_resume_preserves_frames_billed_without_api_calls(
+        self, magnific_env, fake_http, tmp_path, monkeypatch
+    ):
+        out = tmp_path / "precision_recovered.mp4"
+        job_path = tmp_path / "precision_dl.json"
+
+        fake_http.add(
+            "POST",
+            "/v1/ai/video-upscaler-precision",
+            FakeResponse(
+                200,
+                _task_envelope("CREATED"),
+                headers={"X-Frames-Billed": "96"},
+            ),
+        )
+        fake_http.add(
+            "GET",
+            f"/v1/ai/video-upscaler-precision/{VIDEO_TASK_ID}",
+            _task_envelope("COMPLETED", generated=[CDN_MP4_URL]),
+        )
+        fake_http.add("GET", CDN_MP4_URL, FakeResponse(503, text="CDN unavailable"))
+
+        failed = MagnificVideoUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/clip.mp4",
+                "output_path": str(out),
+                "mode": "precision",
+                "job_path": str(job_path),
+            }
+        )
+
+        assert failed.success is False
+        assert failed.cost_usd is None
+        assert failed.data["frames_billed"] == 96
+        assert failed.data["resume_job"]["frames_billed"] == 96
+
+        monkeypatch.delenv("MAGNIFIC_API_KEY", raising=False)
+        fake_http.calls.clear()
+        fake_http._routes.clear()
+        fake_http.add(
+            "GET",
+            CDN_MP4_URL,
+            FakeResponse(200, content=b"recovered-precision-mp4", headers={"Content-Type": "video/mp4"}),
+        )
+
+        recovered = MagnificVideoUpscale().execute({"resume_job": str(job_path)})
+
+        assert recovered.success, recovered.error
+        assert out.read_bytes() == b"recovered-precision-mp4"
+        assert recovered.data["frames_billed"] == 96
+        assert fake_http.by("POST") == []
+        assert fake_http.by("PUT") == []
+        assert fake_http.by("GET", "/v1/ai/video-upscaler-precision/") == []
+
+
+class TestVideoTopazMode:
+    def test_contract_file_pins_verified_video_topaz_schema(self):
+        contract = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
+        topaz = contract["video_topaz"]
+
+        assert topaz["mode"] == "topaz"
+        assert topaz["call"] == {"method": "POST", "path": "/v1/ai/video-upscaler-topaz"}
+        assert topaz["poll"] == {
+            "method": "GET",
+            "path": "/v1/ai/video-upscaler-topaz/{task_id}",
+        }
+        assert topaz["verified_on"] == "2026-12-17"
+        assert "docs.magnific.com" in topaz["source"]
+
+        schema = topaz["input_schema"]
+        assert schema["additionalProperties"] is False
+        assert set(schema["required"]) == {"video", "enhancement_model"}
+        props = schema["properties"]
+        assert set(props.keys()) == {
+            "video",
+            "enhancement_model",
+            "resolution",
+            "target_fps",
+            "frame_interpolation",
+            "noise",
+            "webhook_url",
+        }
+        assert props["enhancement_model"] == {
+            "type": "string",
+            "enum": ["starlight_precise_2_5", "starlight_fast_2"],
+            "default": "starlight_precise_2_5",
+        }
+        assert props["resolution"]["enum"] == ["720p", "1k", "2k", "4k"]
+        assert props["target_fps"] == {"type": "integer", "minimum": 1, "maximum": 60}
+        assert props["frame_interpolation"] == {
+            "type": "string",
+            "enum": ["apollo", "chronos"],
+            "default": "apollo",
+        }
+        assert props["noise"] == {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0,
+        }
+        assert "output_format" not in props
+        assert "creativity" not in props
+        assert "flavor" not in props
+        assert "strength" not in props
+
+    def test_tool_input_schema_exposes_all_four_modes_and_mode_parameters(self):
+        props = MagnificVideoUpscale().input_schema["properties"]
+        assert props["mode"]["enum"] == ["standard", "turbo", "precision", "topaz"]
+        assert "strength" in props
+        assert "enhancement_model" in props
+        assert "target_fps" in props
+        assert "frame_interpolation" in props
+        assert "noise" in props
+
+    def test_topaz_dry_run_resolves_endpoint_and_upload_requirement_without_http(
+        self, no_magnific_env, fake_http, tmp_path
+    ):
+        clip = tmp_path / "film_scan.mp4"
+        clip.write_bytes(b"mp4-bytes")
+        tool = MagnificVideoUpscale()
+
+        local_plan = tool.dry_run(
+            {
+                "input_path": str(clip),
+                "mode": "topaz",
+                "resolution": "4k",
+                "target_fps": 60,
+                "frame_interpolation": "chronos",
+                "noise": 0.25,
+            }
+        )
+        assert fake_http.calls == []
+        assert local_plan["valid"] is True
+        assert local_plan["estimated_cost_usd"] is None
+        assert local_plan["cost_status"] == "quote_required"
+        assert local_plan["mode"] == "topaz"
+        assert local_plan["endpoint"] == "https://api.magnific.com/v1/ai/video-upscaler-topaz"
+        assert (
+            local_plan["status_endpoint"]
+            == "https://api.magnific.com/v1/ai/video-upscaler-topaz/{task_id}"
+        )
+        assert local_plan["requires_upload"] is True
+
+        url_result = tool.execute(
+            {
+                "input_url": "https://assets.example.com/film_scan.mp4",
+                "mode": "topaz",
+                "enhancement_model": "starlight_fast_2",
+                "dry_run": True,
+            }
+        )
+        assert fake_http.calls == []
+        assert url_result.success, url_result.error
+        assert url_result.cost_usd == 0.0
+        assert url_result.data["dry_run"] is True
+        assert url_result.data["estimated_cost_usd"] is None
+        assert url_result.data["cost_status"] == "quote_required"
+        assert url_result.data["endpoint"] == "https://api.magnific.com/v1/ai/video-upscaler-topaz"
+        assert url_result.data["requires_upload"] is False
+
+    def test_topaz_mode_defaults_enhancement_model_to_starlight_precise_2_5(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        out = tmp_path / "topaz_default.mp4"
+        fake_http.add("POST", "/v1/ai/video-upscaler-topaz", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/video-upscaler-topaz/{VIDEO_TASK_ID}",
+            _task_envelope("IN_PROGRESS"),
+            _task_envelope("COMPLETED", generated=[CDN_MP4_URL]),
+        )
+        fake_http.add(
+            "GET",
+            CDN_MP4_URL,
+            FakeResponse(200, content=b"topaz-default-mp4", headers={"Content-Type": "video/mp4"}),
+        )
+
+        result = MagnificVideoUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/scene.mp4",
+                "output_path": str(out),
+                "mode": "topaz",
+                "resolution": "2k",
+            }
+        )
+
+        assert result.success, result.error
+        assert result.cost_usd is None
+        assert out.read_bytes() == b"topaz-default-mp4"
+        assert result.data["mode"] == "topaz"
+        assert result.model == "magnific:topaz"
+
+        posts = fake_http.by("POST", "/v1/ai/video-upscaler-topaz")
+        assert len(posts) == 1
+        assert posts[0]["url"] == "https://api.magnific.com/v1/ai/video-upscaler-topaz"
+        assert posts[0]["headers"]["x-magnific-api-key"] == "mag-test-key"
+        assert posts[0]["json"] == {
+            "video": "https://assets.example.com/scene.mp4",
+            "enhancement_model": "starlight_precise_2_5",
+            "resolution": "2k",
+        }
+
+        polls = fake_http.by("GET", f"/v1/ai/video-upscaler-topaz/{VIDEO_TASK_ID}")
+        assert len(polls) == 2
+
+    def test_topaz_mode_accepts_starlight_fast_2_fps_interpolation_noise_and_webhook(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        out = tmp_path / "topaz_fast_60fps.mp4"
+        fake_http.add("POST", "/v1/ai/video-upscaler-topaz", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/video-upscaler-topaz/{VIDEO_TASK_ID}",
+            _task_envelope("COMPLETED", generated=[CDN_MP4_URL]),
+        )
+        fake_http.add(
+            "GET",
+            CDN_MP4_URL,
+            FakeResponse(200, content=b"topaz-fast-mp4", headers={"Content-Type": "video/mp4"}),
+        )
+
+        result = MagnificVideoUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/raw_footage.mp4",
+                "output_path": str(out),
+                "mode": "topaz",
+                "enhancement_model": "starlight_fast_2",
+                "resolution": "4k",
+                "target_fps": 60,
+                "frame_interpolation": "chronos",
+                "noise": 0.35,
+                "provider_params": {"webhook_url": "https://hooks.example.com/topaz"},
+            }
+        )
+
+        assert result.success, result.error
+        assert result.cost_usd is None
+        assert out.read_bytes() == b"topaz-fast-mp4"
+
+        posts = fake_http.by("POST", "/v1/ai/video-upscaler-topaz")
+        assert len(posts) == 1
+        assert posts[0]["json"] == {
+            "video": "https://assets.example.com/raw_footage.mp4",
+            "enhancement_model": "starlight_fast_2",
+            "resolution": "4k",
+            "target_fps": 60,
+            "frame_interpolation": "chronos",
+            "noise": 0.35,
+            "webhook_url": "https://hooks.example.com/topaz",
+        }
+
+    def test_topaz_local_upload_and_provider_params_model_override(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        src = tmp_path / "vintage.webm"
+        src.write_bytes(b"raw-webm-bytes")
+        out = tmp_path / "vintage_starlight.mp4"
+
+        fake_http.add("POST", "/v1/ai/uploads/request-url", _upload_response("video/webm"))
+        fake_http.add("PUT", UPLOAD_PUT_URL, FakeResponse(200))
+        fake_http.add("POST", "/v1/ai/video-upscaler-topaz", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/video-upscaler-topaz/{VIDEO_TASK_ID}",
+            _task_envelope("COMPLETED", generated=[CDN_MP4_URL]),
+        )
+        fake_http.add(
+            "GET",
+            CDN_MP4_URL,
+            FakeResponse(200, content=b"starlight-output", headers={"Content-Type": "video/mp4"}),
+        )
+
+        result = MagnificVideoUpscale().execute(
+            {
+                "input_path": str(src),
+                "output_path": str(out),
+                "mode": "topaz",
+                "resolution": "2k",
+                "target_fps": 24,
+                "frame_interpolation": "apollo",
+                "noise": 1,
+                "provider_params": {"enhancement_model": "starlight_fast_2"},
+            }
+        )
+
+        assert result.success, result.error
+        assert result.cost_usd is None
+        assert out.read_bytes() == b"starlight-output"
+
+        put_calls = fake_http.by("PUT")
+        assert len(put_calls) == 1
+        assert put_calls[0]["data"] == b"raw-webm-bytes"
+        assert "x-magnific-api-key" not in {k.lower() for k in put_calls[0]["headers"]}
+
+        submit_calls = fake_http.by("POST", "/v1/ai/video-upscaler-topaz")
+        assert len(submit_calls) == 1
+        assert submit_calls[0]["json"] == {
+            "video": UPLOAD_ASSET_URL,
+            "enhancement_model": "starlight_fast_2",
+            "resolution": "2k",
+            "target_fps": 24,
+            "frame_interpolation": "apollo",
+            "noise": 1,
+        }
+
+    def test_topaz_poll_timeout_and_download_failure_resume_without_resubmit(
+        self, magnific_env, fake_http, tmp_path, monkeypatch
+    ):
+        src = tmp_path / "topaz_clip.mp4"
+        src.write_bytes(b"topaz-source-mp4")
+        out = tmp_path / "topaz_final.mp4"
+        job_path = tmp_path / "jobs" / "topaz_job.json"
+
+        fake_http.add("POST", "/v1/ai/uploads/request-url", _upload_response("video/mp4"))
+        fake_http.add("PUT", UPLOAD_PUT_URL, FakeResponse(200))
+        fake_http.add("POST", "/v1/ai/video-upscaler-topaz", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/video-upscaler-topaz/{VIDEO_TASK_ID}",
+            _task_envelope("IN_PROGRESS"),
+        )
+
+        timed_out = MagnificVideoUpscale().execute(
+            {
+                "input_path": str(src),
+                "output_path": str(out),
+                "mode": "topaz",
+                "job_path": str(job_path),
+                "poll_timeout": 2.5,
+                "poll_interval": 1.0,
+            }
+        )
+
+        assert timed_out.success is False
+        assert timed_out.cost_usd is None
+        assert job_path.exists()
+        assert timed_out.data["resume_job"]["mode"] == "topaz"
+        assert (
+            timed_out.data["resume_job"]["status_url"]
+            == f"https://api.magnific.com/v1/ai/video-upscaler-topaz/{VIDEO_TASK_ID}"
+        )
+
+        # Resume 1: task completes, CDN download fails -> checkpoint updated with COMPLETED + URLs
+        fake_http.calls.clear()
+        fake_http._routes.clear()
+        fake_http.add(
+            "GET",
+            f"/v1/ai/video-upscaler-topaz/{VIDEO_TASK_ID}",
+            _task_envelope("COMPLETED", generated=[CDN_MP4_URL]),
+        )
+        fake_http.add("GET", CDN_MP4_URL, FakeResponse(503, text="CDN transient error"))
+
+        dl_failed = MagnificVideoUpscale().execute(
+            {
+                "resume_job": str(job_path),
+                "job_path": str(job_path),
+                "poll_timeout": 30.0,
+            }
+        )
+
+        assert dl_failed.success is False
+        assert dl_failed.cost_usd is None
+        assert dl_failed.data["resume_job"]["status"] == "COMPLETED"
+        assert dl_failed.data["resume_job"]["generated"] == [CDN_MP4_URL]
+        assert fake_http.by("POST") == []
+        assert fake_http.by("PUT") == []
+        assert len(fake_http.by("GET", f"/v1/ai/video-upscaler-topaz/{VIDEO_TASK_ID}")) == 1
+
+        # Resume 2: download-only recovery works even without API key
+        monkeypatch.delenv("MAGNIFIC_API_KEY", raising=False)
+        fake_http.calls.clear()
+        fake_http._routes.clear()
+        fake_http.add(
+            "GET",
+            CDN_MP4_URL,
+            FakeResponse(200, content=b"topaz-recovered-mp4", headers={"Content-Type": "video/mp4"}),
+        )
+
+        recovered = MagnificVideoUpscale().execute({"resume_job": str(job_path)})
+
+        assert recovered.success, recovered.error
+        assert recovered.cost_usd is None
+        assert out.read_bytes() == b"topaz-recovered-mp4"
+        assert fake_http.by("POST") == []
+        assert fake_http.by("PUT") == []
+        assert fake_http.by("GET", "/v1/ai/video-upscaler-topaz/") == []
+
+
+class TestCrossModeValidation:
+    @pytest.mark.parametrize(
+        ("inputs", "match"),
+        [
+            # Precision: reject Standard/Turbo-only and Topaz-only params
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "precision", "creativity": 10},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "precision", "flavor": "vivid"},
+                "Additional properties",
+            ),
+            (
+                {
+                    "input_url": "https://example.com/a.mp4",
+                    "mode": "precision",
+                    "enhancement_model": "starlight_precise_2_5",
+                },
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "precision", "target_fps": 30},
+                "Additional properties",
+            ),
+            (
+                {
+                    "input_url": "https://example.com/a.mp4",
+                    "mode": "precision",
+                    "frame_interpolation": "apollo",
+                },
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "precision", "noise": 0.2},
+                "Additional properties",
+            ),
+            # Precision: bounds and type validation
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "precision", "strength": -1},
+                "strength",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "precision", "strength": 101},
+                "strength",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "precision", "strength": True},
+                "strength",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "precision", "sharpen": 101},
+                "sharpen",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "precision", "smart_grain": -1},
+                "smart_grain",
+            ),
+            (
+                {
+                    "input_url": "https://example.com/a.mp4",
+                    "mode": "precision",
+                    "output_format": "mkv",
+                },
+                "output_format",
+            ),
+            (
+                {
+                    "input_url": "https://example.com/a.mp4",
+                    "mode": "precision",
+                    "provider_params": {"creativity": 20},
+                },
+                "Additional properties",
+            ),
+            (
+                {
+                    "input_url": "https://example.com/a.mp4",
+                    "mode": "precision",
+                    "provider_params": {"webhook_url": "http://insecure.example.com/hook"},
+                },
+                "webhook_url",
+            ),
+            # Topaz: reject Standard/Turbo/Precision-only params (including output_format)
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "topaz", "creativity": 10},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "topaz", "flavor": "natural"},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "topaz", "fps_boost": True},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "topaz", "sharpen": 20},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "topaz", "smart_grain": 10},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "topaz", "strength": 60},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "topaz", "output_format": "h264"},
+                "Additional properties",
+            ),
+            (
+                {
+                    "input_url": "https://example.com/a.mp4",
+                    "mode": "topaz",
+                    "output_format": "prores_422_hq",
+                },
+                "Additional properties",
+            ),
+            # Topaz: bounds, enum, and type validation
+            (
+                {
+                    "input_url": "https://example.com/a.mp4",
+                    "mode": "topaz",
+                    "enhancement_model": "starlight_v99",
+                },
+                "enhancement_model",
+            ),
+            (
+                {
+                    "input_url": "https://example.com/a.mp4",
+                    "mode": "topaz",
+                    "provider_params": {"enhancement_model": None},
+                },
+                "enhancement_model",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "topaz", "resolution": "8k"},
+                "resolution",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "topaz", "target_fps": 0},
+                "target_fps",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "topaz", "target_fps": 61},
+                "target_fps",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "topaz", "target_fps": 29.97},
+                "target_fps",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "topaz", "target_fps": True},
+                "target_fps",
+            ),
+            (
+                {
+                    "input_url": "https://example.com/a.mp4",
+                    "mode": "topaz",
+                    "frame_interpolation": "optical_flow",
+                },
+                "frame_interpolation",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "topaz", "noise": -0.01},
+                "noise",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "topaz", "noise": 1.01},
+                "noise",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "topaz", "noise": True},
+                "noise",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "topaz", "noise": "0.5"},
+                "noise",
+            ),
+            (
+                {
+                    "input_url": "https://example.com/a.mp4",
+                    "mode": "topaz",
+                    "provider_params": {"webhook_url": "http://insecure.example.com/hook"},
+                },
+                "webhook_url",
+            ),
+            (
+                {
+                    "input_url": "https://example.com/a.mp4",
+                    "mode": "topaz",
+                    "provider_params": {"video": "http://insecure.example.com/clip.mp4"},
+                },
+                "video",
+            ),
+            # Standard & Turbo: reject Precision-only and Topaz-only params
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "standard", "target_fps": 30},
+                "Additional properties",
+            ),
+            (
+                {
+                    "input_url": "https://example.com/a.mp4",
+                    "mode": "standard",
+                    "frame_interpolation": "apollo",
+                },
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "standard", "noise": 0.1},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "turbo", "strength": 50},
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "turbo", "target_fps": 60},
+                "Additional properties",
+            ),
+            (
+                {
+                    "input_url": "https://example.com/a.mp4",
+                    "mode": "turbo",
+                    "frame_interpolation": "chronos",
+                },
+                "Additional properties",
+            ),
+            (
+                {"input_url": "https://example.com/a.mp4", "mode": "turbo", "noise": 0.5},
+                "Additional properties",
+            ),
+        ],
+    )
+    def test_mode_mismatched_and_out_of_range_params_rejected_before_http(
+        self, magnific_env, fake_http, inputs, match
+    ):
+        result = MagnificVideoUpscale().execute(inputs)
+        assert result.success is False
+        assert result.cost_usd == 0.0
+        assert match.lower() in (result.error or "").lower(), result.error
+        assert fake_http.calls == []
+
+    @pytest.mark.parametrize(
+        "extra_inputs",
+        [
+            {"mode": "precision", "creativity": 15},
+            {"mode": "precision", "flavor": "vivid"},
+            {"mode": "precision", "enhancement_model": "starlight_precise_2_5"},
+            {"mode": "topaz", "output_format": "prores_422_hq"},
+            {"mode": "topaz", "strength": 50},
+            {"mode": "topaz", "creativity": 10},
+            {"mode": "standard", "enhancement_model": "starlight_fast_2"},
+            {"mode": "turbo", "target_fps": 60},
+        ],
+    )
+    def test_local_input_path_fails_cross_mode_validation_before_upload_or_submit(
+        self, magnific_env, fake_http, tmp_path, extra_inputs
+    ):
+        clip = tmp_path / "local.mp4"
+        clip.write_bytes(b"valid-local-mp4-bytes")
+
+        result = MagnificVideoUpscale().execute({"input_path": str(clip), **extra_inputs})
+        assert result.success is False
+        assert result.cost_usd == 0.0
+        assert "additional properties" in (result.error or "").lower(), result.error
+        assert fake_http.calls == []
+
+
+
+
+
 
 
 
