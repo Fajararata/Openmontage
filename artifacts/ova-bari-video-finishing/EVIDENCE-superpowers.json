@@ -1,0 +1,80 @@
+{
+  "task_id": "ova-bari-video-finishing",
+  "pass": "using-superpowers-2026-12-17T16:24Z",
+  "brief_criteria": 12,
+  "verdict_language": "SELF-CHECK - not PASS",
+  "rows": [
+    {
+      "criterion": "1 G0 recorded: WANT OBSTACLE A->B budget class day count",
+      "command": "grep -nE 'Named WANT|Named OBSTACLE|Named state change|Budget class|Day count|G0 status' projects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md",
+      "output_hash": "513207d7a423bca700592096dedbef414925f05db22b1dee0da0bb397c463a0a",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "2 G0.5 rights closed",
+      "command": "grep -nE 'G0.5 status|Sync license|Master-use|Likeness|Publication intent' projects/ova-bari-final-polish/artifacts/G0.5-RIGHTS.md",
+      "output_hash": "fe9c0132113500e121311b9eccaf2a57787df56bfc42a4aac9683932ba93aa54",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "3 Magnific connected",
+      "command": "grep -n magnific ~/.cursor/mcp.json; GetDynamicTools pattern magnific",
+      "output_hash": "9419bfcb753ac3efd9b7f8b6e2dfbbab6a1ffc03900713f1b24729cd8b1277f1",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "4 Write policy for delivery",
+      "command": "ls renders/OVA-BARI-POLISH-1080p.mp4 (studio policy probe)",
+      "output_hash": "418430cf666e143c4cd85de8cbdc28caf69a419c08a2b07cdf6c23d6d5da016a",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "5 G2 music lock",
+      "command": "grep -n 'G2 MUSIC LOCK' projects/ova-bari-final-polish/artifacts/APPROVALS.md",
+      "output_hash": "a23fece6373bc2f24ad80e8d93e242a4e311e673496b7bdb3a769c247e8942e5",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "6 G6 editorial cut-to-grid",
+      "command": "grep -nE 'FAIL|UNTRACKED_PICKUP|not ready|BEATGRID' projects/ova-bari-final-polish/artifacts/editorial/CUT-LOG.md",
+      "output_hash": "837a25e54b7d070074be9c483aefcecbfb804b013196d10e8971a61447788348",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "7 Shot 01 repair PASS or waiver",
+      "command": "grep -nE 'Evidence status|PASS issued|SELF-CHECK' artifacts/ova-bari-s01-wrist-thread/EVIDENCE.md",
+      "output_hash": "5423f246ec5b1047af1750c1cfbdb8172ec5c3f36861c1686367660c47f297a4",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "8 G10 colour lock",
+      "command": "grep -nE 'G10|G11|G12|BLOCKED|UNVERIFIED' projects/ova-bari-final-polish/artifacts/showrunner/SIGN-OFF.md",
+      "output_hash": "197df707d1ca1e33a62d9caaf69cc555c5ade8e4f92f9c36b16fa2c19084a6b1",
+      "verdict": "UNVERIFIED"
+    },
+    {
+      "criterion": "9 Magnific finishing ops feasible",
+      "command": "ls polish mp4 sizes (studio policy probe)",
+      "output_hash": "418430cf666e143c4cd85de8cbdc28caf69a419c08a2b07cdf6c23d6d5da016a",
+      "verdict": "UNVERIFIED"
+    },
+    {
+      "criterion": "10 G11 QC",
+      "command": "grep -nE 'G10|G11|G12|BLOCKED|UNVERIFIED' projects/ova-bari-final-polish/artifacts/showrunner/SIGN-OFF.md",
+      "output_hash": "197df707d1ca1e33a62d9caaf69cc555c5ade8e4f92f9c36b16fa2c19084a6b1",
+      "verdict": "UNVERIFIED"
+    },
+    {
+      "criterion": "11 Independent QI verify",
+      "command": "grep -nE 'Quality Inspector|not invoked|No media was probed' artifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md",
+      "output_hash": "42c17540e85ef4793aaab3fe532cc02fb899e63fc5e8689c464b7b573cfad04d",
+      "verdict": "UNVERIFIED"
+    },
+    {
+      "criterion": "12 No false final label",
+      "command": "grep -nE 'video_finishing_may_start|preview-only|may not be labeled final' artifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md",
+      "output_hash": "0599049afffd4f1c1f2f78d082e192439669bb70f62de6e6216e419fb8fe5b2e",
+      "verdict": "PARTIAL"
+    }
+  ]
+}

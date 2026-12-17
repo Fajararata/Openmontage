@@ -5,11 +5,11 @@ Verdict: SELF-CHECK — not PASS
 **Task ID:** `ova-bari-video-finishing`  
 **Seat:** showrunner  
 **Gate:** G0 + G0.5  
-**Timestamp:** 2026-12-17T16:11:00Z
+**Timestamp:** 2026-12-17T16:24:07Z
 
 ## Intake recorded
 
-Current human-authored statement, verbatim: “make all needeed actions using all production team agents /using-superpowers”
+Current human-authored statement, verbatim: `/using-superpowers`
 
 Recorded effect:
 
