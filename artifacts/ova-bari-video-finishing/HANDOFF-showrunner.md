@@ -3,7 +3,8 @@
 **From:** studio-director  
 **To:** showrunner seat  
 **Task ID:** `ova-bari-video-finishing`  
-**Invocation:** skill stack `/swarm-orchestration` `/video-finishing` `/video-edit` `/studio-director` `/video-director` (+ `/autopilot` `/agents` out of scope) (2026-12-17)  
+**Invocation:** skill stack `/swarm-orchestration` `/executing-plans` `/video-edit` `/studio-director` (+ earlier `/video-finishing` `/using-superpowers` `/cameraman` — cameraman frozen HOLD only) (2026-12-17)  
+**Latest ruling:** `artifacts/ova-bari-video-finishing/ROUTING-studio-director.md` (2026-12-17T16:02:00Z) — `/executing-plans` does **not** authorize media finish; orchestrator **.md** landed; plan checkboxes stale.  
 **Contract:** `artifacts/ova-bari-video-finishing/BRIEF.md`  
 **Verdict language:** SELF-CHECK — not PASS
 
