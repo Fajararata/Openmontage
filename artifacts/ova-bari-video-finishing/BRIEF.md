@@ -9,9 +9,23 @@
 
 ## Ask (classified)
 
-Author invoked `/studio-director` immediately after `/swarm-orchestration`. Both are routed under the **fixed music-video gate order** (G0 → G0.5 → G1 … G12). Prior asks (`/video-finishing`, `/add-plugin`, polish path) remain in scope. This is **not trivial** (gates, rights, policy blocks, swarm tooling gap, external MCP, delivery masters).
+Author invoked a **stack** in one message: `/swarm-orchestration`, `/video-finishing` (×2), `/using-superpowers`, `/autopilot`, `/video-edit`, `/studio-director`, `/agents`, `/video-director`. All are routed under the **fixed music-video gate order** (G0 → G0.5 → G1 … G12) for **Ո՞վ ա բարի** on `cursor/ova-bari-final-polish`. This is **not trivial** (gates, rights, policy blocks, swarm tooling gap, Magnific absent, delivery masters).
 
 **Class:** five-stage — INTAKE blocked at G0/G0.5; BUILD/VERIFY for delivery masters **not authorized** today.
+
+### Skill / slash routing (this message)
+
+| Invocation | Role in this task | Authorized now? |
+|------------|-------------------|-----------------|
+| `/studio-director` | Orchestration — this pass | Yes (routing only) |
+| `/swarm-orchestration` | Parallel production mesh | **No** — see swarm ruling; hooks not present |
+| `/video-finishing` | Magnific cloud pipeline (metadata → cut ≤20 s → grade → upscale → deliver) | **No** — G0/G0.5, Magnific MCP, writes blocked; **plan only** below |
+| `/video-edit` | Local ffprobe/ffmpeg | **No** — studio mp4/wav/zip write ban; gate seats **video-edit** / **editorial** not handed off |
+| `/video-director` | Concept/edit **outside** gate order | **Deferred** — MV inside gate order; lead remains **showrunner** until G0/G0.5; video-director does not replace G0 intake |
+| `video-finishing-orchestrator` (parent seat) | Multi-step finishing + QC remediation when gates allow | **No** — parent may spawn **after** criteria 1–2 + write policy; not before showrunner intake |
+| `/autopilot` | PR merge-ready loop (`gh pr`) | **Out of scope** — no PR merge task in this finishing ask |
+| `/agents` | ElevenLabs voice agents platform | **Out of scope** — unless author scopes a separate voice-agent deliverable |
+| `/using-superpowers` | Skill discipline | Acknowledged — finishing skills **document** future BUILD; they do not bypass blocks |
 
 ## Creative targets still unrendered (author-approved intent, not PASS)
 
@@ -84,6 +98,21 @@ Each criterion names the decision authority. Numbers from parent session are **p
 | What parallelism **is** legal now | (1) **showrunner** markdown intake G0/G0.5 only; (2) **human plate painter** shot 01 in parallel; (3) author/parent **Magnific MCP** wiring (`/add-plugin`) — tooling only, criterion 3. |
 | May swarm route seats **after** G0+G0.5? | Only when showrunner issues a new HANDOFF following gate order, write policy (criterion 4) is clear, and orchestration tooling actually exists — not today. |
 
+## Deferred Magnific pipeline (`/video-finishing` skill — BUILD when criteria 1–4+7 pass)
+
+**Not executable today.** When authorized, order on **delivery** master (after G6 recut + G8 lock), per `video-finishing` skill:
+
+1. **Read source** — `video_metadata` on polish candidate; confirm duration **147.833 s**, fps, audio.
+2. **Segment** — `video_cut` (free) into **≤20 s** parts for `video_color_grade` / `video_color_transfer` (200 MB cap: 1080p polish ~174 MB whole-file OK for upload; 4K ~947 MB requires proxy or segment strategy).
+3. **Content fixes** — shot 01 wrist via **human plate painter** first; only then optional `video_modify` with preservation list (no likeness swaps without G0.5).
+4. **Edit** — hero **16.602 s** hit is **G6 editorial** (timeline/BEATGRID), not Magnific substitute.
+5. **Grade** — `video_luts_list` → `video_color_grade` (stronger show LUT + intensity); frame check via `video_extract_frames` before upscale; match cuts per skill.
+6. **Upscale** — `video_upscale` last; `simulate_cost` once per segment; 4K via `topaz` / `magnific_precision` per shot approval.
+7. **9:16** — separate edit (D12); `video_crop` if in catalog else approved reframe path.
+8. **Deliver** — `creations_deliver` (e.g. `prores_422hq` editorial, `h264` review) only after all steps complete; provenance in reply.
+
+Local **`/video-edit`** (ffmpeg) remains **secondary** to gate seats and write policy — concat/trim proxies only when criterion 4 allows and HANDOFF names paths.
+
 ## Seats **not** authorized now
 
 - **colour-finishing** — G10 delivery write / grade lock while G0/G0.5 blocked and media writes forbidden.
@@ -92,6 +121,8 @@ Each criterion names the decision authority. Numbers from parent session are **p
 - **music-sound** — G2 BEATGRID lock build until G0/G0.5 closed and author locks WAV (intake may **document** parent-measured meters only).
 - **director / cinematography / production / design** — no G1+ seats until G0/G0.5 recorded.
 - **Swarm mesh of production seats** — forbidden until criteria 1–2 pass and gate-order HANDOFFs exist.
+- **video-director** — no parallel creative chain that skips G0/G0.5 or presents polish MP4 as final.
+- **video-finishing-orchestrator** (parent) — no multi-step finish run until intake + rights + write path documented by showrunner.
 - **showrunner G12 sign-off** — until criteria 1–11 evidenced.
 - **Quality Inspector PASS** — until BRIEF artifacts and BUILD-LOG exist for a **named candidate master**.
 

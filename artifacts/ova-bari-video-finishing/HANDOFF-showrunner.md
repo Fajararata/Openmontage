@@ -3,7 +3,7 @@
 **From:** studio-director  
 **To:** showrunner seat  
 **Task ID:** `ova-bari-video-finishing`  
-**Invocation:** `/studio-director` + `/swarm-orchestration` (2026-12-17)  
+**Invocation:** skill stack `/swarm-orchestration` `/video-finishing` `/video-edit` `/studio-director` `/video-director` (+ `/autopilot` `/agents` out of scope) (2026-12-17)  
 **Contract:** `artifacts/ova-bari-video-finishing/BRIEF.md`  
 **Verdict language:** SELF-CHECK — not PASS
 
@@ -15,7 +15,8 @@ Record author intake and rights. **Assess** gate readiness for a future finishin
 
 - **Swarm start:** **DENIED** for parallel production seats until G0 + G0.5 criteria 1–2 satisfied and write policy (criterion 4) addressed.
 - **Swarm init:** **NOT COMPLETE** — `agentic-flow` v3.5.5 has no `hooks swarm-init` / `hooks agent-spawn` / `hooks task-orchestrate`; invoking `/swarm-orchestration` did not create a gate-compliant mesh.
-- Showrunner **must not** HANDOFF editorial, colour-finishing, video-edit, or music-sound **build** seats based on swarm alone.
+- Showrunner **must not** HANDOFF editorial, colour-finishing, video-edit, music-sound **build**, **video-director** finish, or parent **video-finishing-orchestrator** based on swarm or `/video-finishing` skill alone.
+- **`/video-finishing`** and **`/video-edit`** skills are **future BUILD** references in `BRIEF.md` — showrunner records blocks only; no Magnific/ffmpeg execution.
 
 ## Read first
 
