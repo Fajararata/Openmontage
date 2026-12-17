@@ -2,42 +2,46 @@
   "task_id": "ova-bari-video-finishing",
   "engine": "grok",
   "seat": "showrunner",
-  "verdict": "PARTIAL",
+  "gate": "G0 + G0.5",
+  "recorded_at": "2026-12-17T16:11:00Z",
+  "author_message_verbatim": "make all needeed actions using all production team agents /using-superpowers",
+  "author_message_sha256": "b1ddfa4d9fa5d1424ee1359597220f6b753c0bb0c361410dc52f62b0e920ad07",
+  "verdict": "SELF-CHECK — not PASS",
   "rows": [
     {
       "criterion": "H1 — G0 drafted from author text only",
       "command": "Compare the verbatim current author statement with the five required G0 author fields.",
-      "output_hash": "cec76c66c5b48738fb5764a27a442221e60f26bd46746a155fa3c15c96df305f",
+      "output_hash": "c4753558febec83b3770bcf19ae180be9368243352e8a714846e72816a2d48fc",
       "output": "G0 BLOCKED: WANT, OBSTACLE, A→B, budget class, and day count are absent.",
-      "verdict": "PARTIAL"
+      "verdict": "SELF-CHECK"
     },
     {
       "criterion": "H2 — G0.5 state honest",
       "command": "Compare the verbatim current author statement with every required G0.5 rights row and evidence-path requirement.",
-      "output_hash": "350096360948a6b44e8f2281ccc48c480009df35b61f4bb268344ff176b2b446",
-      "output": "G0.5 BLOCKED: required rows remain OPEN or UNVERIFIED; no rights evidence path was supplied.",
-      "verdict": "PARTIAL"
+      "output_hash": "4a29a74aa3c4807fae6f9d3df37d023032114947bfe75013da220db383da335e",
+      "output": "G0.5 BLOCKED: rows remain OPEN or UNVERIFIED; no signed row, exact final WAV, waiver, or evidence path was supplied.",
+      "verdict": "SELF-CHECK"
     },
     {
       "criterion": "H3 — swarm deny recorded",
       "command": "Inspect the showrunner build log for an explicit swarm-production deny and absence of production-seat handoffs.",
-      "output_hash": "8eddcb8e6a18e03d74f0d01ec6d995bc534a85b852401db1116cd96e03e80459",
+      "output_hash": "1163f316595cf8d966f322488b582dfb3f9ae66889d41f36d0c53de3d55ea79c",
       "output": "Swarm production start DENIED; no production seat was dispatched.",
-      "verdict": "PARTIAL"
+      "verdict": "SELF-CHECK"
     },
     {
       "criterion": "H4 — finishing hold stated",
       "command": "Inspect the showrunner build log for the video-finishing hold and preview-only polish label.",
-      "output_hash": "8eddcb8e6a18e03d74f0d01ec6d995bc534a85b852401db1116cd96e03e80459",
+      "output_hash": "1163f316595cf8d966f322488b582dfb3f9ae66889d41f36d0c53de3d55ea79c",
       "output": "Video-finishing HELD; polish MP4s remain preview-only.",
-      "verdict": "PARTIAL"
+      "verdict": "SELF-CHECK"
     },
     {
       "criterion": "H5 — next gate named",
       "command": "Inspect the build log single-next-action section for the next legal gate action.",
-      "output_hash": "8eddcb8e6a18e03d74f0d01ec6d995bc534a85b852401db1116cd96e03e80459",
+      "output_hash": "1163f316595cf8d966f322488b582dfb3f9ae66889d41f36d0c53de3d55ea79c",
       "output": "Next action is author supply of missing G0 facts and signed G0.5 evidence paths.",
-      "verdict": "PARTIAL"
+      "verdict": "SELF-CHECK"
     }
   ],
   "files_changed": [
@@ -60,11 +64,19 @@
     "Source-generation / AI distribution evidence",
     "Publication intent",
     "Minors status for every background face",
+    "Location-release status",
+    "Drone-permit status",
+    "Insurance status",
     "Magnific criterion 3",
     "Delivery media-write authorization",
     "Shot 01 repair or hold",
     "G2 music lock"
   ],
   "residual_risk": "Starting production or labeling a polish MP4 final would skip blocked intake and rights gates and the unresolved delivery-write, shot-repair, and music-lock requirements.",
-  "next_step": "Author supplies the exact missing G0 fields and signed G0.5 rows with evidence paths."
+  "g0_status": "BLOCKED",
+  "g0_5_status": "BLOCKED",
+  "swarm_may_start": false,
+  "video_finishing_may_start": false,
+  "polish_mp4_status": "PREVIEW ONLY",
+  "next_legal": "Author supplies the five missing G0 fields and signed G0.5 rows with evidence paths."
 }
