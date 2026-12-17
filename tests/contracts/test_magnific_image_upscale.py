@@ -197,10 +197,41 @@ class TestContractAndDiscovery:
         assert tool.retry_policy.max_retries == 0
         assert tool.dependencies == ["env:MAGNIFIC_API_KEY"]
         assert tool.fallback_tools == ["upscale"]
+        assert tool.agent_skills == ["magnific-upscale"]
+        assert tool.get_info()["agent_skills"] == ["magnific-upscale"]
         assert tool.capabilities == ["image_upscale"]
         assert tool in isolated_tool_registry.get_by_capability("enhancement")
         assert tool in isolated_tool_registry.find_by_capability("image_upscale")
         assert tool not in isolated_tool_registry.find_by_capability("video_upscale")
+
+    def test_magnific_layer3_skill_exists_and_execute_examples_match_input_schema(
+        self, isolated_tool_registry
+    ):
+        from tests.contracts.test_skill_execute_examples import _CALL_RE, _top_level_keys
+
+        isolated_tool_registry.discover()
+        skill_path = REPO_ROOT / ".agents" / "skills" / "magnific-upscale" / "SKILL.md"
+        assert skill_path.exists(), f"Missing Layer 3 skill at {skill_path}"
+
+        text = skill_path.read_text(encoding="utf-8")
+        examples = [
+            (m.group(1) or m.group(3) or m.group(2), _top_level_keys(text, m.end()))
+            for m in _CALL_RE.finditer(text)
+        ]
+        tool_names = {name for name, _ in examples}
+        assert "magnific_image_upscale" in tool_names
+        assert "magnific_video_upscale" in tool_names
+
+        for tool_name, keys in examples:
+            tool = isolated_tool_registry.get(tool_name)
+            assert tool is not None, f"Unregistered tool in skill example: {tool_name!r}"
+            assert keys, f"Empty or unparsed execute() dict for {tool_name}"
+            props = (tool.input_schema or {}).get("properties", {})
+            unknown = [k for k in keys if k not in props]
+            assert not unknown, (
+                f"{skill_path}: {tool_name}.execute() passes unknown keys {unknown}; "
+                f"valid: {sorted(props)}"
+            )
 
     def test_get_status_keyless_primary_and_freepik_fallback(
         self, no_magnific_env, monkeypatch
@@ -1802,7 +1833,7 @@ class TestPrecisionDryRunAndResume:
         assert props["mode"]["enum"] == ["creative", "precision_v1", "precision_v2"]
         for field in ("sharpen", "smart_grain", "ultra_detail", "flavor", "scale_factor", "webhook_url"):
             assert field in props
-        assert tool.agent_skills == []
+        assert tool.agent_skills == ["magnific-upscale"]
 
 
 

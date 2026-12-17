@@ -137,6 +137,10 @@ SUNO_API_KEY=                # Suno music generation
 # TENCLOUD HUNYUAN VIDEO
 TENCENT_TOKENHUB_API_KEY=    # Tencent Hunyuan cloud video via TokenHub API
 
+# ENHANCEMENT / UPSCALING
+MAGNIFIC_API_KEY=            # Magnific cloud image & video upscaling (fallback: FREEPIK_API_KEY)
+MAGNIFIC_API_BASE_URL=       # Optional; default https://api.magnific.com
+
 # LOCAL (no keys needed — just GPU + install)
 VIDEO_GEN_LOCAL_ENABLED=     # Set to "true" for local video gen
 VIDEO_GEN_LOCAL_MODEL=       # wan2.2-ti2v-5b, wan2.1-1.3b, wan2.1-14b, hunyuan-1.5, ltx2-local, cogvideo-5b
@@ -551,6 +555,80 @@ OpenMontage's default budget policy asks for approval above $0.50 per action,
 so 4k runs of 7 seconds or more will prompt the user.
 
 > **Free tier:** None guaranteed; generation is prepaid. Pika may run promotional allowances for some operations, in which case the job settles at $0 and the result carries `data.free_generation` with the promo details. Check the balance at [dev.pika.art](https://dev.pika.art) before a production run.
+
+---
+
+### Magnific — Image and Video Upscaler
+
+> **Cloud super-resolution for both still images and video without a local GPU.**
+> `magnific_image_upscale` covers Creative, Precision V1, and Precision V2 image upscaling (up to 16x), and `magnific_video_upscale` covers Standard, Turbo, Precision, and Topaz Starlight video upscaling (up to 4K, with Apple ProRes 422 HQ mastering and AI frame-rate interpolation). Local video files upload automatically through Magnific's native Upload Files API.
+
+**Tools unlocked:** `magnific_image_upscale`, `magnific_video_upscale`
+**Env var:** `MAGNIFIC_API_KEY` (runtime fallback: `FREEPIK_API_KEY`; optional override: `MAGNIFIC_API_BASE_URL`)
+**Skill:** `.agents/skills/magnific-upscale/SKILL.md`
+
+#### Setup
+
+1. Create an API key at [docs.magnific.com/authentication](https://docs.magnific.com/authentication).
+2. Provision API credits on your Magnific account or organization balance.
+3. Add to `.env`:
+   ```bash
+   MAGNIFIC_API_KEY=your-magnific-api-key
+   ```
+
+Existing Freepik API users can keep `FREEPIK_API_KEY` set; both Magnific tools fall back to it silently when `MAGNIFIC_API_KEY` is unset or blank. Optional `MAGNIFIC_API_BASE_URL` overrides `https://api.magnific.com` (must use `https://`).
+
+#### Image Upscaling Modes (`magnific_image_upscale`)
+
+Accepts either a local `input_path` (sent as raw file bytes in base64 without re-encoding) or a public HTTPS `input_url`.
+
+| Mode | Endpoint | Best For | Key Parameters |
+|------|----------|----------|----------------|
+| `creative` (default) | `POST /v1/ai/image-upscaler` | Concept art, stylized AI frames, creative texture synthesis | `scale_factor` (`2x`, `4x`, `8x`, `16x`; max 25.3M output pixels), `optimized_for`, `prompt`, `creativity`/`hdr`/`resemblance`/`fractality` (`-10..10`), `engine`, `filter_nsfw` |
+| `precision_v1` | `POST /v1/ai/image-upscaler-precision` | Faithful fixed-factor super-resolution without hallucinations | `sharpen` (`0..100`, default `50`), `smart_grain` (`0..100`, default `7`), `ultra_detail` (`0..100`, default `30`), `filter_nsfw` (rejects `scale_factor` and `flavor`) |
+| `precision_v2` | `POST /v1/ai/image-upscaler-precision-v2` | Logos, UI, typography, screenshots, photography with exact scale | `scale_factor` (integer `2..16` or numeric string `'2'..'16'` without `'x'`), `flavor` (`sublime`, `photo`, `photo_denoiser`), `sharpen` (`0..100`, default `7`), `smart_grain` (`7`), `ultra_detail` (`30`), `filter_nsfw` |
+
+#### Video Upscaling Modes (`magnific_video_upscale`)
+
+Accepts either a public HTTPS `input_url` or a local `input_path` (`mp4`, `webm`, or `mov` up to **1 GiB**). Local clips upload automatically through `POST /v1/ai/uploads/request-url` followed by an unauthenticated pre-signed `PUT`.
+
+| Mode | Endpoint | Best For | Key Parameters |
+|------|----------|----------|----------------|
+| `standard` (default) | `POST /v1/ai/video-upscaler` | Balanced cloud video upscaling to 720p–4K | `resolution` (`720p`, `1k`, `2k`, `4k`), `creativity` (`0..100`), `flavor` (`vivid`, `natural`), `sharpen`, `smart_grain`, `fps_boost`, `output_format` (`h264`, `prores_422_hq`) |
+| `turbo` | `POST /v1/ai/video-upscaler/turbo` | Faster turnaround with the same controls as `standard` | Same schema as `standard`; polls shared `GET /v1/ai/video-upscaler/{task_id}` |
+| `precision` | `POST /v1/ai/video-upscaler-precision` | Non-generative diffusion for archival and documentary footage | `resolution`, `strength` (`0..100`, default `60`; ignored by the API when `fps_boost` is enabled), `fps_boost`, `sharpen`, `smart_grain`, `output_format`; captures `X-Frames-Billed` response header into `data["frames_billed"]` |
+| `topaz` | `POST /v1/ai/video-upscaler-topaz` | Generative restoration and AI frame-rate conversion | `enhancement_model` (`starlight_precise_2_5` default, `starlight_fast_2`), `resolution`, `target_fps` (`1..60`; omit to keep source FPS, or set `>= 15` for interpolation), `frame_interpolation` (`apollo`, `chronos`), `noise` (`0..1`); `output_format` is not supported |
+
+#### API Notes, 30-Minute URL Expiry, and Resumability
+
+- **Auth & key isolation:** Authenticated REST calls send `x-magnific-api-key` only to the Magnific API host. Pre-signed upload `PUT`s and CDN output `GET` downloads run on unauthenticated transports so the API key cannot leak across hosts or redirects.
+- **Local OpenAPI validation:** All 7 upscaler routes plus the upload endpoint are pinned in `tools/provider_contracts/magnific_upscaler.json` and validated locally with Draft 2020-12 JSON Schema before any paid `POST`. Pass per-request route options such as `webhook_url` via `provider_params`.
+- **30-minute output URL expiration:** Generated CDN download links expire **30 minutes** after task completion and cannot be recovered once expired. Download promptly and resume timed-out or failed downloads immediately.
+- **Checkpointing & `resume_job`:** Set `job_path` (especially on 4K or long video jobs) so task coordinates save atomically right after submission. On a polling timeout or CDN download failure, the tool returns `data["resume_job"]`. Pass that dict (or the `job_path` string) back as `resume_job` to continue polling or download-only recovery without re-uploading or paying twice. Paid submissions use `retry_policy = RetryPolicy(max_retries=0)` — if `POST` fails without a `task_id`, check the Magnific dashboard before submitting again.
+- **ProRes 422 HQ multi-artifact output:** Selecting `output_format: "prores_422_hq"` returns both a ProRes `.mov` master and an H.264 `.mp4` preview. OpenMontage saves the `.mov` master to `output_path`, writes the companion preview beside it (`*_alt1.mp4`), and returns every saved path in `data["output_paths"]` and source URL in `data["generated_urls"]`.
+
+#### Billing and Pricing
+
+Magnific bills API calls from your account or organization credit pool:
+
+- **Images:** Credits scale with output pixel area (`input_width * input_height * scale^2`).
+- **Video:** Frame-based pricing varying by output resolution (`720p`/`1k`/`2k`/`4k`), mode (`standard`, `turbo`, `precision`, `topaz`), and `fps_boost`. Video `precision` documents a 12-frame minimum and a 1.60x multiplier when `fps_boost` is enabled, surfaced in `data["frames_billed"]` when returned by the API.
+- **Honest cost reporting:** Because credit-to-USD conversion depends on your subscription tier and account balance, `estimate_cost()` raises `PriceQuoteRequired`, `dry_run()` returns `estimated_cost_usd: null` with `cost_status: "quote_required"`, and completed runs report `cost_usd: null` with `cost_status: "unquoted"`.
+
+> **Important — Web "Unlimited" plans do NOT cover API calls:** Unlimited allowances on Magnific web subscriptions apply only inside the Magnific web app. Every REST API call deducts from your provisioned API credit balance.
+
+#### REST Tools vs. Magnific OAuth MCP Server (`https://mcp.magnific.com`)
+
+Magnific also offers a hosted streamable-HTTP MCP server at `https://mcp.magnific.com` (OAuth 2.0 interactive browser login, no API key required, exposing 236 tools against the same credit balance). Choose based on your workflow:
+
+| Workflow | Use | Why |
+|----------|-----|-----|
+| OpenMontage video/image pipelines, scripts, CI, batch upscaling | **OpenMontage REST tools** (`magnific_image_upscale`, `magnific_video_upscale`) | Unattended `x-magnific-api-key` auth, deterministic local schema validation, native local file upload, atomic `job_path`/`resume_job` checkpoints, and direct artifact saving into pipeline stages |
+| Ad-hoc interactive chat in Claude, ChatGPT, or Cursor without managing an API key | **Magnific OAuth MCP server** (`https://mcp.magnific.com`) | Interactive OAuth browser sign-in and broad catalog access across non-upscaling Magnific tools in conversational assistants |
+
+#### Fallback Tools
+
+If Magnific credentials are missing or unavailable, both tools declare `fallback_tools = ["upscale"]` (local Real-ESRGAN).
 
 ---
 
@@ -1639,6 +1717,7 @@ These tools require only FFmpeg or Python packages — no GPU, no API key.
 | **Volcengine Ark** | `ARK_API_KEY` | `seedance_ark` | Pay-as-you-go |
 | **MiniMax direct** | `MINIMAX_API_KEY` | `minimax_image`, `minimax_video` | Pay-as-you-go |
 | **Pika** | `PIKA_API_KEY` | `pika_video` | Prepaid, per output second ($0.01–0.08/s) |
+| **Magnific** | `MAGNIFIC_API_KEY` (fallback: `FREEPIK_API_KEY`) | `magnific_image_upscale`, `magnific_video_upscale` | Credit-based (API credits; web "Unlimited" excluded) |
 | **OpenAI** | `OPENAI_API_KEY` | `openai_tts`, `openai_image` | Paid only |
 | **xAI** | `XAI_API_KEY` | `grok_image`, `grok_video` | Paid only |
 | **Runway** | `RUNWAY_API_KEY` | `runway_video` | Free trial + paid |
@@ -1665,7 +1744,7 @@ How many providers cover each capability:
 | **Music Generation** | ElevenLabs, Suno, Google Lyria | — | ElevenLabs free tier |
 | **Post-Production** | — | FFmpeg (compose, stitch, trim, mix, enhance, grade) | All free |
 | **Analysis** | — | WhisperX, Scene Detect, Frame Sampler, CLIP/BLIP-2 | All free |
-| **Enhancement** | — | Upscale, BG Remove, Face Enhance, Face Restore | All free |
+| **Enhancement** | Magnific (image & video upscale) | Upscale, BG Remove, Face Enhance, Face Restore | Local tools are free |
 | **Avatar** | Kling Official | SadTalker, Wav2Lip | Local tools are free |
 
 ---

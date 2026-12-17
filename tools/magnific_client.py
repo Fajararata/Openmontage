@@ -971,6 +971,7 @@ class MagnificBaseTool(BaseTool, ABC):
     dependencies = [f"env:{PRIMARY_API_KEY_ENV}"]
     install_instructions = INSTALL_INSTRUCTIONS
     fallback_tools = ["upscale"]
+    agent_skills = ["magnific-upscale"]
     default_poll_timeout: float = DEFAULT_POLL_TIMEOUT
     default_poll_interval: float = DEFAULT_POLL_INTERVAL
 

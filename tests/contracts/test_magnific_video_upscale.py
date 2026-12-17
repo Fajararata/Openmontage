@@ -216,7 +216,8 @@ class TestVideoContractsAndDiscovery:
         assert tool.default_poll_timeout == 900.0
         assert tool.dependencies == ["env:MAGNIFIC_API_KEY"]
         assert tool.fallback_tools == ["upscale"]
-        assert tool.agent_skills == []
+        assert tool.agent_skills == ["magnific-upscale"]
+        assert tool.get_info()["agent_skills"] == ["magnific-upscale"]
         assert tool.capabilities == ["video_upscale"]
         assert tool in isolated_tool_registry.get_by_capability("enhancement")
         assert tool in isolated_tool_registry.find_by_capability("video_upscale")
