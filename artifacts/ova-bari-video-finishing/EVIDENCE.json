@@ -1,0 +1,70 @@
+{
+  "task_id": "ova-bari-video-finishing",
+  "engine": "grok",
+  "seat": "showrunner",
+  "verdict": "PARTIAL",
+  "rows": [
+    {
+      "criterion": "H1 — G0 drafted from author text only",
+      "command": "Compare the verbatim current author statement with the five required G0 author fields.",
+      "output_hash": "cec76c66c5b48738fb5764a27a442221e60f26bd46746a155fa3c15c96df305f",
+      "output": "G0 BLOCKED: WANT, OBSTACLE, A→B, budget class, and day count are absent.",
+      "verdict": "PARTIAL"
+    },
+    {
+      "criterion": "H2 — G0.5 state honest",
+      "command": "Compare the verbatim current author statement with every required G0.5 rights row and evidence-path requirement.",
+      "output_hash": "350096360948a6b44e8f2281ccc48c480009df35b61f4bb268344ff176b2b446",
+      "output": "G0.5 BLOCKED: required rows remain OPEN or UNVERIFIED; no rights evidence path was supplied.",
+      "verdict": "PARTIAL"
+    },
+    {
+      "criterion": "H3 — swarm deny recorded",
+      "command": "Inspect the showrunner build log for an explicit swarm-production deny and absence of production-seat handoffs.",
+      "output_hash": "8eddcb8e6a18e03d74f0d01ec6d995bc534a85b852401db1116cd96e03e80459",
+      "output": "Swarm production start DENIED; no production seat was dispatched.",
+      "verdict": "PARTIAL"
+    },
+    {
+      "criterion": "H4 — finishing hold stated",
+      "command": "Inspect the showrunner build log for the video-finishing hold and preview-only polish label.",
+      "output_hash": "8eddcb8e6a18e03d74f0d01ec6d995bc534a85b852401db1116cd96e03e80459",
+      "output": "Video-finishing HELD; polish MP4s remain preview-only.",
+      "verdict": "PARTIAL"
+    },
+    {
+      "criterion": "H5 — next gate named",
+      "command": "Inspect the build log single-next-action section for the next legal gate action.",
+      "output_hash": "8eddcb8e6a18e03d74f0d01ec6d995bc534a85b852401db1116cd96e03e80459",
+      "output": "Next action is author supply of missing G0 facts and signed G0.5 evidence paths.",
+      "verdict": "PARTIAL"
+    }
+  ],
+  "files_changed": [
+    "projects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md",
+    "projects/ova-bari-final-polish/artifacts/G0.5-RIGHTS.md",
+    "projects/ova-bari-final-polish/artifacts/APPROVALS.md",
+    "artifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md",
+    "artifacts/ova-bari-video-finishing/EVIDENCE.md",
+    "artifacts/ova-bari-video-finishing/EVIDENCE.json"
+  ],
+  "unverified_items": [
+    "WANT",
+    "OBSTACLE",
+    "A→B",
+    "Budget class",
+    "Day count",
+    "Sync-license evidence",
+    "Exact final WAV master-use lock and evidence",
+    "Likeness / artist evidence",
+    "Source-generation / AI distribution evidence",
+    "Publication intent",
+    "Minors status for every background face",
+    "Magnific criterion 3",
+    "Delivery media-write authorization",
+    "Shot 01 repair or hold",
+    "G2 music lock"
+  ],
+  "residual_risk": "Starting production or labeling a polish MP4 final would skip blocked intake and rights gates and the unresolved delivery-write, shot-repair, and music-lock requirements.",
+  "next_step": "Author supplies the exact missing G0 fields and signed G0.5 rows with evidence paths."
+}
