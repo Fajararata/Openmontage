@@ -1,0 +1,18 @@
+{
+  "task_id": "ova-bari-g12-verdict",
+  "seat": "studio-director",
+  "verdict": "SELF-CHECK - not PASS",
+  "verified_final_exists": false,
+  "watchable_not_verified": [
+    "projects/ova-bari-final-polish/renders/OVA-BARI-POLISH-1080p.mp4",
+    "projects/ova-bari-final-polish/renders/OVA-BARI-POLISH-4K.mp4"
+  ],
+  "blocking_gates": ["G0", "G0.5", "G2", "G4", "G6", "G7", "G8", "G9", "G10", "G11", "G12"],
+  "shot_01_repair": "HOLD human plate painter or hold repair",
+  "next_legal_action": "author G0 G0.5 intake via HANDOFF-showrunner-g0-g05.md",
+  "artifacts": {
+    "brief": "artifacts/ova-bari-g12-verdict/BRIEF.md",
+    "handoff_showrunner": "artifacts/ova-bari-g12-verdict/HANDOFF-showrunner-g0-g05.md",
+    "handoff_human_paint": "artifacts/ova-bari-g12-verdict/HANDOFF-human-plate-painter.md"
+  }
+}
