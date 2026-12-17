@@ -9,7 +9,9 @@
 
 ## Ask (classified)
 
-Author invoked `/video-finishing`, `/studio-director`, `/using-superpowers`, `/add-plugin` to advance polish toward a verified final. This is **not trivial** (gates, rights, policy blocks, external MCP, delivery masters).
+Author invoked `/studio-director` immediately after `/swarm-orchestration`. Both are routed under the **fixed music-video gate order** (G0 → G0.5 → G1 … G12). Prior asks (`/video-finishing`, `/add-plugin`, polish path) remain in scope. This is **not trivial** (gates, rights, policy blocks, swarm tooling gap, external MCP, delivery masters).
+
+**Class:** five-stage — INTAKE blocked at G0/G0.5; BUILD/VERIFY for delivery masters **not authorized** today.
 
 ## Creative targets still unrendered (author-approved intent, not PASS)
 
@@ -25,7 +27,7 @@ Author invoked `/video-finishing`, `/studio-director`, `/using-superpowers`, `/a
 | `renders/OVA-BARI-POLISH-4K.mp4` | 993481685 bytes (~947 MB) | **Exceeds** 200 MB Magnific cap without segmenting or proxy |
 | ASTRA 1080p / 4K | 235975147 / 1154944525 bytes | Reference only unless newly scoped |
 
-Sync WAV (parent-measured, author **not** locked as final): 48 kHz 24-bit, 147.83 s, sha256 `4e9c0857881b6d4def56495220291fad3757e9394e570841cc1cc22a2d0dd6cc`, **-14.04 LUFS**, **TP -1.96 dBTP** (TP over -1.0 until re-master), mono check pass.
+Sync WAV (parent-measured, author **not** locked as final): 48 kHz 24-bit, 147.83 s, sha256 `4e9c0857881b6d4def56495220291fad3757e9394e570841cc1cc22a2d0dd6cc`, **-14.04 LUFS**, **TP -1.96 dBTP** (TP ≤ -1.0 dBTP per D12 — **parent-measured compliant**; G2 still **unlocked** until author locks this WAV as final), mono check pass.
 
 ## Hard blocks today (do not invent away)
 
@@ -47,7 +49,7 @@ Each criterion names the decision authority. Numbers from parent session are **p
 | 2 | G0.5 rights closed | Sync, master-use (exact WAV name), likeness, source-generation/AI distribution, publication intent signed | `G0.5-RIGHTS.md` + `APPROVALS.md` |
 | 3 | Magnific connected | Magnific MCP server in `~/.cursor/mcp.json` with valid credentials; tools discoverable in agent catalog | Parent `GetDynamicTools` lists magnific namespace OR documented health check |
 | 4 | Write policy for delivery | Authorized path to write candidate masters (mp4/wav/zip) or signed studio waiver for a named build seat | Policy probe PASS or waiver in `APPROVALS.md` |
-| 5 | G2 music lock | Author locks sync WAV as final; TP ≤ -1.0 dBTP; -14.0 LUFS ±0.5; BEATGRID from **this** master | Meter logs + `artifacts/g2/BEATGRID.csv` provenance |
+| 5 | G2 music lock | Author **locks** sync WAV as final master; -14.0 LUFS ±0.5; BEATGRID from **this** master (TP -1.96 dBTP parent-measured — does **not** block peak rule; lock is the gate) | Author attestation + meter logs + `artifacts/g2/BEATGRID.csv` provenance |
 | 6 | G6 editorial | Hero on 16.602 s hit; duration 147.833 s; cuts cite BEATGRID; shot 01 pre-grid rule satisfied or deviation filed | `ASL-TABLE.csv` vs BEATGRID; new assembly hash |
 | 7 | Shot 01 repair | Human plate painter PASS on source plates OR formal hold/waiver in BRIEF | `artifacts/ova-bari-s01-wrist-thread/EVIDENCE.md` or waiver |
 | 8 | G10 colour | Stronger show grade on **delivery** master: ACEScct, one show LUT, CDL, skin ΔE ≤ 3 | colour-finishing artifacts on delivery asset |
@@ -69,17 +71,34 @@ Each criterion names the decision authority. Numbers from parent session are **p
 - G6 recut + G10 grade **not built**; hero hit and runtime fixes unrendered.
 - Shot 01 wrist **FAIL** — Magnific does not replace human plate painter scope without new BRIEF.
 - **4K polish** over Magnific upload cap; **~148 s** runtime over **20 s** color-tool cap — requires segment/proxy workflow before cloud finish.
-- Sync WAV **not author-locked**; TP **-1.96 dBTP** fails G2 target until re-master.
+- Sync WAV **not author-locked** (G2 unlock is **lock**, not TP — parent TP -1.96 dBTP is within ≤ -1.0 dBTP ceiling).
 - No G8 picture lock, G11 QC, G12 sign-off, or QI PASS.
+
+## `/swarm-orchestration` — ruling (this invocation)
+
+| Question | Ruling |
+|----------|--------|
+| May swarm spawn **parallel production seats** now (editorial, colour-finishing, video-edit, music-sound build, etc.)? | **No** |
+| Why | G0 and G0.5 **BLOCKED**; gate order is **fixed** — no mesh may skip intake/rights or advance G2–G12 builds while blocked; studio policy forbids **mp4/wav/zip** writes; shot 01 wrist repair **FAIL** (human plate painter only). |
+| Is swarm **initialized** because skill was invoked? | **No** — parent checked `npx agentic-flow` v3.5.5; `hooks swarm-init`, `hooks agent-spawn`, and `hooks task-orchestrate` are **absent** from hooks help. Available hooks include `route`, federation, workers. Missing skill commands are **not** evidence of a running swarm. |
+| What parallelism **is** legal now | (1) **showrunner** markdown intake G0/G0.5 only; (2) **human plate painter** shot 01 in parallel; (3) author/parent **Magnific MCP** wiring (`/add-plugin`) — tooling only, criterion 3. |
+| May swarm route seats **after** G0+G0.5? | Only when showrunner issues a new HANDOFF following gate order, write policy (criterion 4) is clear, and orchestration tooling actually exists — not today. |
 
 ## Seats **not** authorized now
 
 - **colour-finishing** — G10 delivery write / grade lock while G0/G0.5 blocked and media writes forbidden.
 - **editorial** — G6 master recut/splice while G0/G0.5 blocked and writes forbidden.
 - **video-edit** — FFmpeg delivery while policy blocks mp4/wav/zip.
+- **music-sound** — G2 BEATGRID lock build until G0/G0.5 closed and author locks WAV (intake may **document** parent-measured meters only).
+- **director / cinematography / production / design** — no G1+ seats until G0/G0.5 recorded.
+- **Swarm mesh of production seats** — forbidden until criteria 1–2 pass and gate-order HANDOFFs exist.
 - **showrunner G12 sign-off** — until criteria 1–11 evidenced.
 - **Quality Inspector PASS** — until BRIEF artifacts and BUILD-LOG exist for a **named candidate master**.
 
+## Video finishing may start?
+
+**No.** Finishing (G6 recut, G10 grade, Magnific segments, delivery writes, G11–G12) stays **held** until at minimum criteria **1, 2, 4, 7** and author WAV lock for G2 chain — see HANDOFF.
+
 ## Single next legal action (gate order)
 
-**Author → showrunner:** supply G0 fields and G0.5 signed rights (contract: `HANDOFF-showrunner.md`). Parallel only: **human plate painter** for shot 01 (`HANDOFF-human-plate-painter.md`). `/add-plugin` for Magnific is **parallel tooling** by author/parent — does not replace criterion 1.
+**Author → showrunner:** supply G0 fields and G0.5 signed rights (contract: `HANDOFF-showrunner.md`). Parallel only: **human plate painter** for shot 01 (`artifacts/ova-bari-g12-verdict/HANDOFF-human-plate-painter.md`). `/add-plugin` for Magnific is **parallel tooling** by author/parent — does not replace criterion 1. **Do not** run `/swarm-orchestration` as a substitute for G0/G0.5 or as authorization to render masters.

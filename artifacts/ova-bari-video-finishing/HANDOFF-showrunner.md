@@ -1,14 +1,21 @@
-# HANDOFF — showrunner (G0 + G0.5; finishing held)
+# HANDOFF — showrunner (G0 + G0.5; swarm denied; finishing held)
 
 **From:** studio-director  
 **To:** showrunner seat  
 **Task ID:** `ova-bari-video-finishing`  
+**Invocation:** `/studio-director` + `/swarm-orchestration` (2026-12-17)  
 **Contract:** `artifacts/ova-bari-video-finishing/BRIEF.md`  
 **Verdict language:** SELF-CHECK — not PASS
 
 ## Scope
 
-Record author intake and rights. **Assess** gate readiness for a future finishing chain. **Do not** route colour-finishing, editorial, or video-edit to **write** masters while G0/G0.5 are BLOCKED or studio policy forbids mp4/wav/zip writes.
+Record author intake and rights. **Assess** gate readiness for a future finishing chain. **Do not** authorize or document swarm-spawned **production** seats. **Do not** route colour-finishing, editorial, or video-edit to **write** masters while G0/G0.5 are BLOCKED or studio policy forbids mp4/wav/zip writes.
+
+## Swarm — explicit deny (showrunner must echo in BUILD-LOG)
+
+- **Swarm start:** **DENIED** for parallel production seats until G0 + G0.5 criteria 1–2 satisfied and write policy (criterion 4) addressed.
+- **Swarm init:** **NOT COMPLETE** — `agentic-flow` v3.5.5 has no `hooks swarm-init` / `hooks agent-spawn` / `hooks task-orchestrate`; invoking `/swarm-orchestration` did not create a gate-compliant mesh.
+- Showrunner **must not** HANDOFF editorial, colour-finishing, video-edit, or music-sound **build** seats based on swarm alone.
 
 ## Read first
 
@@ -59,7 +66,7 @@ G0.5 — SIGNED Y/N + path each:
 
 Standing:
   OVA-BARI-POLISH-1080p.mp4 and OVA-BARI-POLISH-4K.mp4 are PREVIEW ONLY until G12 + QI.
-  Lock or reject sync WAV as final master (TP currently -1.96 dBTP per parent measure).
+  Lock or reject sync WAV as final master (parent-measured TP -1.96 dBTP is within D12 TP ceiling; G2 needs **lock**, not TP fix).
 ```
 
 ## After G0 + G0.5 recorded (showrunner assess only)
@@ -76,4 +83,14 @@ Showrunner may **propose** next seat in gate order — typically **music-sound**
 
 ## Returns
 
-Showrunner return tuple: gate table, author owes list, whether **video-finishing may start** (expect: **no** until 1+2+4+7), whether polish MP4 may be labeled final (**no** — preview only).
+Showrunner return tuple: gate table, author owes list, **swarm_may_start** (expect: **no**), **video_finishing_may_start** (expect: **no** until 1+2+4+7 + G2 lock), **unblocked_seats** (expect: showrunner intake only + optional human plate painter parallel), whether polish MP4 may be labeled final (**no** — preview only).
+
+## Acceptance criteria for this HANDOFF (showrunner pass)
+
+| # | Criterion | Pass requires | Decision |
+|---|-----------|---------------|----------|
+| H1 | G0 drafted from author text only | BRIEF table populated or explicit BLOCKED with missing fields listed | `projects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md` |
+| H2 | G0.5 state honest | Each rights line OPEN or SIGNED with path — no invented rights | `G0.5-RIGHTS.md` |
+| H3 | Swarm deny recorded | BUILD-LOG states swarm **not** authorized; no production seat HANDOFFs from swarm | `artifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md` |
+| H4 | Finishing hold stated | BUILD-LOG states video-finishing **may not** start; polish MP4 preview-only | Same BUILD-LOG |
+| H5 | Next gate named | Single next legal action = author supplies missing G0/G0.5 unless author just supplied | BUILD-LOG + return tuple |
