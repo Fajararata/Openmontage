@@ -553,7 +553,7 @@ class IFlytekTTS(BaseTool):
     @staticmethod
     def _safe_error(exc: Exception) -> str:
         """Never echo credentials; the signed URL carries the api_key in a query param."""
-        message = re.sub(r"https?://[^\s]+", "[redacted URL]", str(exc))
+        message = re.sub(r"https?://[^\s]+|(?<![\w/])/[^\s?]*\?[^\s]+", "[redacted URL]", str(exc))
         for env_name in ("IFLYTEK_API_KEY", "IFLYTEK_API_SECRET", "IFLYTEK_APP_ID"):
             secret = os.environ.get(env_name)
             if secret:

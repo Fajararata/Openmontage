@@ -1,5 +1,6 @@
 """Paid submissions must survive polling/download failures without resubmission."""
 import json
+from urllib.parse import urlsplit
 from unittest.mock import patch
 
 import pytest
@@ -73,11 +74,16 @@ def test_submission_retry_disabled():
     assert IFlytekTTS.resume_support == ResumeSupport.FROM_CHECKPOINT
 
 
-def test_signed_url_is_redacted_on_submission_failure(tmp_path):
+@pytest.mark.parametrize('origin_form', [False, True])
+def test_signed_url_is_redacted_on_submission_failure(tmp_path, origin_form):
     tool = IFlytekTTS()
     url = tool._signed_url(tool.CREATE_PATH, api_key='test-API_KEY', api_secret='test-API_SECRET')
-    with patch('requests.post', side_effect=TimeoutError(url)) as post:
+    if origin_form:
+        parts = urlsplit(url)
+        url = f'{parts.path}?{parts.query}'
+    with patch('requests.post', side_effect=TimeoutError(f'request failed for {url} (timed out)')) as post:
         result = tool.execute({'text': 'hello', 'voice_id': 'voice', 'output_path': str(tmp_path / 'a.mp3')})
     assert not result.success
     assert 'authorization=' not in result.error
+    assert '[redacted URL] (timed out)' in result.error
     assert post.call_count == 1
