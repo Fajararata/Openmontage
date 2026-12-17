@@ -2,6 +2,9 @@
   "task_id": "ova-bari-video-finishing",
   "pass": "using-superpowers-2026-12-17T16:24Z",
   "brief_criteria": 12,
+  "seat": "unknown",
+  "engine": "unknown",
+  "verdict": "FAIL",
   "verdict_language": "SELF-CHECK - not PASS",
   "rows": [
     {

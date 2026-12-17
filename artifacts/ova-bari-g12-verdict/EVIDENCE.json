@@ -1,7 +1,17 @@
 {
   "task_id": "ova-bari-g12-verdict",
   "seat": "studio-director",
-  "verdict": "SELF-CHECK - not PASS",
+  "engine": "unknown",
+  "gate": "G12",
+  "verdict": "UNVERIFIED",
+  "verdict_language": "SELF-CHECK - not PASS",
+  "rows": [{
+    "criterion": "G12 publication sign-off for a verified final master",
+    "command": "cat artifacts/ova-bari-g12-verdict/SIGN-OFF.md",
+    "output_hash": "99517edc7277786c993ba52714b0b27cc8a1d43988ee2f95d4447f90ada97a8c",
+    "output": "WITHHELD. Routing record only. No independent inspection of a master.",
+    "verdict": "UNVERIFIED"
+  }],
   "verified_final_exists": false,
   "watchable_not_verified": [
     "projects/ova-bari-final-polish/renders/OVA-BARI-POLISH-1080p.mp4",

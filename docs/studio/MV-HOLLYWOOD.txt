@@ -150,7 +150,7 @@ SECTION 3 - ROLE CARDS
   One deterministic command per criterion. Judgment alone = UNVERIFIED.
   Verdict: PASS / FAIL / UNVERIFIED / PARTIAL. Never deletes or weakens a criterion.
   QI checks artifacts, not ideas. Idea quality is the red team's job at G1.
-  Cannot run tools -> returns literally: SELF-CHECK - not PASS
+  Cannot run tools -> return UNVERIFIED; keep SELF-CHECK in verdict_language
 
 3.10 SAFETY OFFICER  (veto, not a creative seat)
   Owns: SAFETY.md, STOP-LOG.md.
@@ -280,9 +280,18 @@ SECTION 9 - COLOUR AND UPSCALE (order is law)
 SECTION 10 - EVIDENCE AND THE INSPECTOR
   Every gate writes EVIDENCE.md + EVIDENCE.json. No pair -> no gate pass.
   EVIDENCE.json schema: artifacts/_schema/evidence.schema.json (engine enum includes cursor).
-  Cursor has NO --output-schema, so the json is model-authored until a program checks it:
-    jq -e '(.verdict|IN("PASS","FAIL","UNVERIFIED","PARTIAL")) and (.rows|length>0) and all(.rows[]; (.command|length>0) and (.output_hash|length>0))' artifacts/$TASK/EVIDENCE.json
-  Fail -> verdict is UNVERIFIED, not PASS. qi-verify.sh enforces this and exits 1.
+  Validate an archive pair (exit 0 means valid record only, never approval):
+    python3 scripts/validate_evidence.py "artifacts/$TASK/EVIDENCE.json"
+  Historical unknown engines or seats stay unknown. Preserve SELF-CHECK wording
+  in verdict_language. Use FAIL for failed checks and UNVERIFIED for missing proof.
+  Before inspection, the BRIEF owner supplies BRIEF.criteria.json beside BRIEF.md:
+  a reviewed JSON array of the exact numbered criterion strings in order.
+  The inspector cannot reduce this list. Use the project Python with jsonschema.
+  qi-verify.sh launches a separate process and checks fresh numbered log hashes.
+  Each run keeps its own evidence pair under logs/qi-*/. Only an inspector PASS
+  exits zero in inspection mode. Never infer G12 sign-off from this exit code.
+  G12 also requires independent review of the actual master, showrunner SIGN-OFF
+  and completed APPROVALS.md. Existing routing documents are not approvals.
   The only subjective check: one reader who has not seen the treatment, shown the cut
   with audio off, answers "what happens next?" in a sentence. Recorded verbatim. A shrug is a FAIL.
   Red team at G1 is a separate subjective pass on the idea, recorded in RED-TEAM.md.
@@ -323,7 +332,7 @@ readonly: true
 You are seat 09. Read docs/studio/MV-HOLLYWOOD.txt SECTION 3.09 and SECTION 10.
 You do not fix, advise or improve. You may not read PLAN, chat, past chats or memory.
 One deterministic command per criterion. Verdict exactly: PASS / FAIL / UNVERIFIED / PARTIAL.
-Cannot run tools -> return literally: SELF-CHECK - not PASS
+Cannot run tools -> return UNVERIFIED; keep SELF-CHECK in verdict_language
 QI
 
   w .cursor/rules/mv-core.mdc <<CORE
@@ -343,17 +352,10 @@ CORE
 
   w ~/.cursor/qi-verify.sh <<'QIV'
 #!/bin/bash
-# qi-verify.sh <project> <task-id> [model]  - separate process, no --force, no --resume
-set -uo pipefail
-P="$1"; T="$2"; M="${3:-gpt-5.6-sol-xhigh}"; A="$P/artifacts/$T"; LOG="$A/logs"
-[ -d "$A" ] || { echo "no task dir: $A"; exit 1; }
-mkdir -p "$LOG"; cd "$P" || exit 1
-agent -p --trust --sandbox enabled --model "$M" --output-format json \
- "Read $HOME/.cursor/agents/quality-inspector.md and follow it exactly. Inputs: $A/BRIEF.md, $A/HANDOFF-*.json, $A/BUILD-LOG.md, the artifact paths named in the BRIEF. Do not read PLAN.md, chat, past chats or memory. One deterministic command per numbered criterion; save raw output to $LOG/<criterion-id>.log. Return ONE JSON object matching $P/artifacts/_schema/evidence.schema.json" > "$LOG/qi-run.json"
-jq -e '.is_error==false' "$LOG/qi-run.json" >/dev/null 2>&1 || { echo "QI PROCESS FAILED - UNVERIFIED, not PASS"; jq -r '.result? // "no result"' "$LOG/qi-run.json"; exit 1; }
-jq -r '.result' "$LOG/qi-run.json" | sed -n '/^{/,/^}/p' > "$A/EVIDENCE.json"
-jq -e '(.verdict|IN("PASS","FAIL","UNVERIFIED","PARTIAL")) and (.rows|length>0) and all(.rows[]; (.command|length>0) and (.output_hash|length>0))' "$A/EVIDENCE.json" >/dev/null 2>&1 || { echo "EVIDENCE.json FAILED the schema gate - UNVERIFIED"; exit 1; }
-jq -r '.rows[] | "\(.verdict)\t\(.criterion)"' "$A/EVIDENCE.json"; jq -r '"VERDICT: \(.verdict)"' "$A/EVIDENCE.json"
+# qi-verify.sh <project> <task-id> [model]
+set -eu
+cd "${1:?project required}"
+exec python3 scripts/validate_evidence.py --inspect "${2:?task required}" --model "${3:-gpt-5.6-sol-xhigh}"
 QIV
   chmod +x ~/.cursor/qi-verify.sh
 
@@ -381,7 +383,7 @@ SECTION 13 - HONEST LIMITS
     showrunner, cinematography, production, music-sound only. The rest are checklists.
     Safety veto still stands on S-class.
   - Every VERIFY-tagged assumption dies on first contact: readonly behaviour,
-    hook trust, print-mode write blocking. The probe and the jq gate are the only
+    hook trust, print-mode write blocking. The probe and the evidence validator are the only
     things that convert a claim into evidence.
   - D03 and D12 are the two numbers most likely to fight art. D03 is genre-banded
     for exactly that reason. D12 is not negotiable.

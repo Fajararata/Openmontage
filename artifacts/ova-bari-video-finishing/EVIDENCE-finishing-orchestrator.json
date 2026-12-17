@@ -6,6 +6,8 @@
   "active_gate": "G0",
   "brief_criteria": 12,
   "author_invocation_verbatim": "/video-finishing /video-finishing-orchestrator",
+  "engine": "unknown",
+  "verdict": "FAIL",
   "verdict_language": "SELF-CHECK — not PASS",
   "pipeline_hold": true,
   "verification": "FORBIDDEN G0/G0.5 blocked and no named candidate master BUILD-LOG for delivery",

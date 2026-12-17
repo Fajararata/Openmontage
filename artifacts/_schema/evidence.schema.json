@@ -5,9 +5,9 @@
   "type": "object",
   "required": ["task_id", "engine", "seat", "verdict", "rows"],
   "properties": {
-    "task_id": { "type": "string" },
-    "engine": { "type": "string", "enum": ["cursor", "codex", "claude", "grok", "local"] },
-    "seat": { "type": "string" },
+    "task_id": { "pattern": "\\S", "type": "string" },
+    "engine": { "type": "string", "enum": ["cursor", "codex", "claude", "grok", "local", "unknown"] },
+    "seat": { "pattern": "\\S", "type": "string" },
     "verdict": { "type": "string", "enum": ["PASS", "FAIL", "UNVERIFIED", "PARTIAL"] },
     "rows": {
       "type": "array",
@@ -16,9 +16,9 @@
         "type": "object",
         "required": ["criterion", "command", "output_hash", "verdict"],
         "properties": {
-          "criterion": { "type": "string" },
-          "command": { "type": "string", "minLength": 1 },
-          "output_hash": { "type": "string", "minLength": 1 },
+          "criterion": { "pattern": "\\S", "type": "string" },
+          "command": { "pattern": "\\S", "type": "string", "minLength": 1 },
+          "output_hash": { "pattern": "\\S", "type": "string", "minLength": 1 },
           "output": { "type": "string" },
           "verdict": { "type": "string", "enum": ["PASS", "FAIL", "UNVERIFIED", "PARTIAL"] }
         }
@@ -29,5 +29,31 @@
     "unverified_items": { "type": "array", "items": { "type": "string" } },
     "residual_risk": { "type": "string" },
     "next_step": { "type": "string" }
-  }
+  },
+  "allOf": [{
+    "if": { "properties": { "verdict": { "const": "PASS" } } },
+    "then": {
+      "required": ["brief_criteria", "residual_risk"],
+      "properties": {
+        "seat": { "const": "quality-inspector" },
+        "engine": { "not": { "const": "unknown" } },
+        "brief_criteria": { "type": "integer", "minimum": 1 },
+        "residual_risk": { "pattern": "\\S" },
+        "verified_final_exists": { "const": true },
+        "blocking_gates": { "type": "array", "maxItems": 0 },
+        "unverified_items": { "maxItems": 0 },
+        "watchable_not_verified": { "type": "array", "maxItems": 0 },
+        "pipeline_hold": { "const": false },
+        "verdict_language": { "const": "PASS" },
+        "rows": {
+          "items": {
+            "properties": {
+              "verdict": { "const": "PASS" },
+              "output_hash": { "pattern": "^[a-f0-9]{64}$", "maxLength": 64 }
+            }
+          }
+        }
+      }
+    }
+  }]
 }
