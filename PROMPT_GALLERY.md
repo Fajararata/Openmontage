@@ -4,19 +4,21 @@ Tested prompts that produce impressive videos. Copy any prompt into your AI codi
 
 ## Zero-Key Demos (instant, no API keys)
 
-These render pre-built compositions using only Remotion components — animated charts, typography, data visualization. No external services, no cost, no waiting.
+These render pre-built compositions using only Remotion components — animated charts, typography, data visualization. No API keys and no cost. The first render needs `npm install` in `remotion-composer/` and lets Remotion download its Chrome Headless Shell; each demo is then rendered frame by frame, so expect minutes rather than seconds.
 
 ```bash
-make demo                         # Render all three demos
+make demo                         # Render every demo in remotion-composer/public/demo-props/
 ./render-demo.sh world-in-numbers # Render one specific demo
 ./render-demo.sh --list           # See all available demos
 ```
 
 | Demo | Duration | What It Shows |
 |------|----------|--------------|
-| **world-in-numbers** | 45s | KPI grids, bar charts, pie charts, line charts, comparison cards, stat reveals |
-| **code-to-screen** | 50s | Developer education: HTTP request lifecycle with progress bars, charts, callouts |
-| **focusflow-pitch** | 40s | Startup pitch deck: traction metrics, revenue donut chart, customer testimonial |
+| **world-in-numbers** | 23s | KPI grids, bar charts, pie charts, line charts, comparison cards, stat reveals |
+| **code-to-screen** | 25s | Developer education: HTTP request lifecycle with progress bars, charts, callouts |
+| **focusflow-pitch** | 22.5s | Startup pitch deck: traction metrics, revenue donut chart, customer testimonial |
+| **animated-reel-20s** | 21s | Short animated reel: title, stat card, text card, closing title |
+| **stop-procrastinating-with-this-1-hack** | 21s | Three-title text reel |
 
 ---
 
