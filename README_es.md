@@ -363,6 +363,7 @@ Cada pipeline es un flujo de producción completo, de la idea al vídeo terminad
 | **Animated Explainer** | Explicativo generado con IA, con investigación, narración, imágenes y música | Contenido educativo, tutoriales, desgloses de temas |
 | **Animation** | Motion graphics, tipografía cinética, secuencias animadas | Redes sociales, demos de producto, conceptos abstractos |
 | **Avatar Spokesperson** | Vídeos de presentador guiados por avatar | Comunicación corporativa, formación, anuncios |
+| **Character Animation** | Personajes de dibujos animados con rig local, bibliotecas de poses y actuación guionizada renderizada con SVG/GSAP o HyperFrames | Mascotas para explicativos, cortos animados, personajes reutilizables |
 | **Cinematic** | Tráiler, teaser y montajes guiados por la atmósfera | Películas de marca, teasers, contenido promocional |
 | **Clip Factory** | Lote de clips cortos ordenados por relevancia a partir de una fuente larga | Reaprovechar contenido largo para redes sociales |
 | **Documentary Montage** | Montaje temático cortado de un corpus indexado por CLIP de metraje gratuito y archivos abiertos (Pexels, Archive.org, NASA, Wikimedia, Unsplash) | Videoensayos, piezas de atmósfera, montajes de recurso con recuperación primero, vídeos con metraje real sin API de generación de pago |
