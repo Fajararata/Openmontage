@@ -1,0 +1,120 @@
+{
+  "_about": {
+    "provider": "magnific",
+    "base_url": "https://api.magnific.com",
+    "auth_header": "x-magnific-api-key",
+    "primary_env": "MAGNIFIC_API_KEY",
+    "fallback_env": "FREEPIK_API_KEY",
+    "base_url_env": "MAGNIFIC_API_BASE_URL",
+    "job_statuses": [
+      "CREATED",
+      "IN_PROGRESS",
+      "COMPLETED",
+      "FAILED"
+    ],
+    "output_url_ttl_minutes": 30,
+    "source": "https://docs.magnific.com/authentication",
+    "openapi_spec": "https://storage.googleapis.com/fc-freepik-pro-rev1-eu-api-specs/magnific-api-v1-openapi.yaml",
+    "verified_on": "2026-12-17"
+  },
+  "image_creative": {
+    "mode": "creative",
+    "call": {
+      "method": "POST",
+      "path": "/v1/ai/image-upscaler"
+    },
+    "poll": {
+      "method": "GET",
+      "path": "/v1/ai/image-upscaler/{task_id}"
+    },
+    "description": "Magnific Creative Image Upscaler: prompt-guided detail synthesis up to 16x (max 25.3M output pixels).",
+    "source": "https://docs.magnific.com/api-reference/image-upscaler-creative/post-image-upscaler",
+    "docs": "https://docs.magnific.com/api-reference/image-upscaler-creative/image-upscaler",
+    "verified_on": "2026-12-17",
+    "input_schema": {
+      "type": "object",
+      "required": [
+        "image"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Public HTTPS image URL or raw base64-encoded image bytes. Max output: 25.3M pixels."
+        },
+        "webhook_url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "scale_factor": {
+          "type": "string",
+          "enum": [
+            "2x",
+            "4x",
+            "8x",
+            "16x"
+          ],
+          "default": "2x"
+        },
+        "optimized_for": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "soft_portraits",
+            "hard_portraits",
+            "art_n_illustration",
+            "videogame_assets",
+            "nature_n_landscapes",
+            "films_n_photography",
+            "3d_renders",
+            "science_fiction_n_horror"
+          ],
+          "default": "standard"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "creativity": {
+          "type": "integer",
+          "minimum": -10,
+          "maximum": 10,
+          "default": 0
+        },
+        "hdr": {
+          "type": "integer",
+          "minimum": -10,
+          "maximum": 10,
+          "default": 0
+        },
+        "resemblance": {
+          "type": "integer",
+          "minimum": -10,
+          "maximum": 10,
+          "default": 0
+        },
+        "fractality": {
+          "type": "integer",
+          "minimum": -10,
+          "maximum": 10,
+          "default": 0
+        },
+        "engine": {
+          "type": "string",
+          "enum": [
+            "automatic",
+            "magnific_illusio",
+            "magnific_sharpy",
+            "magnific_sparkle"
+          ],
+          "default": "automatic"
+        },
+        "filter_nsfw": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    }
+  }
+}

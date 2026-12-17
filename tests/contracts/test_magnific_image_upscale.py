@@ -1,0 +1,1124 @@
+"""Offline contract tests for the Magnific image upscaler tool and shared client.
+
+Every external HTTP call is faked at the ``tools.magnific_client.requests`` seam
+and polling timing uses a deterministic fake monotonic clock.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+from collections import deque
+from pathlib import Path
+from typing import Any
+
+import pytest
+from requests.exceptions import ConnectionError as RequestsConnectionError
+from requests.exceptions import Timeout as RequestsTimeout
+
+from tools import magnific_client
+from tools.base_tool import (
+    BaseTool,
+    ExecutionMode,
+    ResumeSupport,
+    ToolRuntime,
+    ToolStatus,
+    ToolTier,
+)
+from tools.enhancement.magnific_image_upscale import MagnificImageUpscale
+from tools.provider_pricing import PriceQuoteRequired
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+CONTRACT_PATH = REPO_ROOT / "tools" / "provider_contracts" / "magnific_upscaler.json"
+
+
+class FakeResponse:
+    def __init__(
+        self,
+        status_code: int = 200,
+        json_data: Any = None,
+        *,
+        headers: dict[str, str] | None = None,
+        text: str = "",
+        content: bytes = b"",
+        reason: str = "OK",
+    ):
+        self.status_code = status_code
+        self._json = json_data
+        self.headers = dict(headers or {})
+        self.text = text or (json.dumps(json_data) if json_data is not None else "")
+        self.content = content
+        self.reason = reason
+
+    def json(self) -> Any:
+        if self._json is None:
+            raise ValueError("no json body")
+        return self._json
+
+
+class FakeRequests:
+    """Routes (method, url-substring) to queued responses or exceptions and records calls."""
+
+    def __init__(self, *, on_request=None):
+        self.calls: list[dict[str, Any]] = []
+        self._routes: list[tuple[str, str, deque]] = []
+        self._on_request = on_request
+
+    def add(self, method: str, contains: str, *items) -> None:
+        wrapped = [
+            item
+            if isinstance(item, (FakeResponse, BaseException))
+            else FakeResponse(200, item)
+            for item in items
+        ]
+        self._routes.append((method.upper(), contains, deque(wrapped)))
+
+    def _respond(self, method: str, url: str, **kwargs):
+        self.calls.append({"method": method.upper(), "url": url, **kwargs})
+        if self._on_request is not None:
+            self._on_request(method.upper(), url, kwargs)
+        for route_method, contains, queue in self._routes:
+            if route_method == method.upper() and contains in url:
+                if not queue:
+                    raise AssertionError(f"No more fake responses for {method} {url}")
+                item = queue.popleft() if len(queue) > 1 else queue[0]
+                if isinstance(item, BaseException):
+                    raise item
+                return item
+        raise AssertionError(f"Unexpected HTTP call: {method} {url}")
+
+    def request(self, method: str, url: str, **kwargs):
+        return self._respond(method, url, **kwargs)
+
+    def get(self, url: str, **kwargs):
+        return self._respond("GET", url, **kwargs)
+
+    def put(self, url: str, **kwargs):
+        return self._respond("PUT", url, **kwargs)
+
+    def by(self, method: str, contains: str = "") -> list[dict[str, Any]]:
+        return [
+            c
+            for c in self.calls
+            if c["method"] == method.upper() and contains in c["url"]
+        ]
+
+
+class FakeClock:
+    """Deterministic monotonic clock and sleep recorder."""
+
+    def __init__(self, start: float = 100.0):
+        self.now = start
+        self.sleeps: list[float] = []
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += max(0.0, seconds)
+
+    def time(self) -> float:
+        return self.now
+
+    def strftime(self, fmt: str, *_args) -> str:
+        return "2026-12-17T12:00:00Z"
+
+    def gmtime(self, *_args):
+        return None
+
+
+@pytest.fixture()
+def fake_clock(monkeypatch):
+    clock = FakeClock()
+    monkeypatch.setattr(magnific_client, "time", clock)
+    return clock
+
+
+@pytest.fixture()
+def fake_http(monkeypatch, fake_clock):
+    fake = FakeRequests()
+    monkeypatch.setattr(magnific_client, "requests", fake)
+    return fake
+
+
+@pytest.fixture()
+def magnific_env(monkeypatch):
+    monkeypatch.setenv("MAGNIFIC_API_KEY", "mag-test-key")
+    monkeypatch.delenv("FREEPIK_API_KEY", raising=False)
+    monkeypatch.delenv("MAGNIFIC_API_BASE_URL", raising=False)
+
+
+@pytest.fixture()
+def freepik_fallback_env(monkeypatch):
+    monkeypatch.delenv("MAGNIFIC_API_KEY", raising=False)
+    monkeypatch.setenv("FREEPIK_API_KEY", "fpk-fallback-key")
+    monkeypatch.delenv("MAGNIFIC_API_BASE_URL", raising=False)
+
+
+@pytest.fixture()
+def no_magnific_env(monkeypatch):
+    monkeypatch.delenv("MAGNIFIC_API_KEY", raising=False)
+    monkeypatch.delenv("FREEPIK_API_KEY", raising=False)
+    monkeypatch.delenv("MAGNIFIC_API_BASE_URL", raising=False)
+
+
+class TestContractAndDiscovery:
+    def test_contract_file_pins_verified_magnific_creative_schema(self):
+        assert CONTRACT_PATH.exists()
+        contract = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
+        about = contract["_about"]
+        assert about["provider"] == "magnific"
+        assert about["base_url"] == "https://api.magnific.com"
+        assert about["auth_header"] == "x-magnific-api-key"
+        assert "docs.magnific.com" in about["source"]
+        assert about["verified_on"] == "2026-12-17"
+
+        creative = contract["image_creative"]
+        assert creative["call"] == {"method": "POST", "path": "/v1/ai/image-upscaler"}
+        assert creative["poll"] == {"method": "GET", "path": "/v1/ai/image-upscaler/{task_id}"}
+        assert "docs.magnific.com" in creative["source"]
+        assert creative["verified_on"] == "2026-12-17"
+        assert creative["input_schema"]["additionalProperties"] is False
+        assert "image" in creative["input_schema"]["required"]
+
+    def test_registry_discovers_magnific_image_upscale(self, isolated_tool_registry):
+        isolated_tool_registry.discover()
+        tool = isolated_tool_registry.get("magnific_image_upscale")
+        assert tool is not None
+        assert isinstance(tool, BaseTool)
+        assert tool.name == "magnific_image_upscale"
+        assert tool.provider == "magnific"
+        assert tool.tier == ToolTier.ENHANCE
+        assert tool.capability == "enhancement"
+        assert tool.runtime == ToolRuntime.API
+        assert tool.execution_mode == ExecutionMode.SYNC
+        assert tool.resume_support == ResumeSupport.FROM_CHECKPOINT
+        assert tool.retry_policy.max_retries == 0
+        assert tool.dependencies == ["env:MAGNIFIC_API_KEY"]
+        assert tool.fallback_tools == ["upscale"]
+        assert tool.capabilities == ["image_upscale"]
+        assert tool in isolated_tool_registry.get_by_capability("enhancement")
+        assert tool in isolated_tool_registry.find_by_capability("image_upscale")
+        assert tool not in isolated_tool_registry.find_by_capability("video_upscale")
+
+    def test_get_status_keyless_primary_and_freepik_fallback(
+        self, no_magnific_env, monkeypatch
+    ):
+        from tools.enhancement.magnific_image_upscale import MagnificImageUpscale
+
+        tool = MagnificImageUpscale()
+        assert tool.get_status() == ToolStatus.UNAVAILABLE
+
+        monkeypatch.setenv("MAGNIFIC_API_KEY", "   ")
+        assert tool.get_status() == ToolStatus.UNAVAILABLE
+
+        monkeypatch.setenv("FREEPIK_API_KEY", "fpk-fallback-key")
+        assert tool.get_status() == ToolStatus.AVAILABLE
+
+        monkeypatch.delenv("FREEPIK_API_KEY", raising=False)
+        monkeypatch.setenv("MAGNIFIC_API_KEY", "mag-primary-key")
+        assert tool.get_status() == ToolStatus.AVAILABLE
+
+
+class TestPricingAndDryRun:
+    def test_estimate_cost_raises_price_quote_required_for_new_submission(self, no_magnific_env):
+        tool = MagnificImageUpscale()
+        with pytest.raises(PriceQuoteRequired, match="credit"):
+            tool.estimate_cost({"input_url": "https://example.com/photo.png"})
+
+    def test_estimate_cost_short_circuits_for_resume_job(self, no_magnific_env):
+        tool = MagnificImageUpscale()
+        cost = tool.estimate_cost(
+            {
+                "resume_job": {
+                    "provider": "magnific",
+                    "tool": "magnific_image_upscale",
+                    "mode": "creative",
+                    "task_id": "task-123",
+                    "status_url": "https://api.magnific.com/v1/ai/image-upscaler/task-123",
+                }
+            }
+        )
+        assert cost == 0.0
+
+    def test_dry_run_validates_and_resolves_endpoint_with_zero_http_calls(
+        self, no_magnific_env, fake_http, tmp_path
+    ):
+        img = tmp_path / "sample.png"
+        img.write_bytes(b"\x89PNG\r\n\x1a\nfake")
+
+        tool = MagnificImageUpscale()
+        plan = tool.dry_run(
+            {
+                "input_path": str(img),
+                "scale_factor": "4x",
+                "creativity": 3,
+                "output_path": str(tmp_path / "out.png"),
+            }
+        )
+        assert fake_http.calls == []
+        assert plan["tool"] == "magnific_image_upscale"
+        assert plan["estimated_cost_usd"] is None
+        assert plan["cost_status"] == "quote_required"
+        assert plan["billing_model"] == "credits"
+        assert plan["mode"] == "creative"
+        assert plan["endpoint"] == "https://api.magnific.com/v1/ai/image-upscaler"
+        assert plan["requires_upload"] is False
+        assert plan["valid"] is True
+
+    def test_dry_run_with_empty_inputs_returns_invalid_dict_without_crashing(
+        self, no_magnific_env, fake_http
+    ):
+        plan = MagnificImageUpscale().dry_run({})
+        assert fake_http.calls == []
+        assert isinstance(plan, dict)
+        assert plan["tool"] == "magnific_image_upscale"
+        assert plan["estimated_cost_usd"] is None
+        assert plan["cost_status"] == "quote_required"
+        assert plan["would_execute"] is False
+        assert plan["valid"] is False
+        assert plan["validation_error"]
+
+    def test_execute_dry_run_returns_quote_required_without_http_calls(
+        self, no_magnific_env, fake_http
+    ):
+        result = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://example.com/photo.png",
+                "scale_factor": "2x",
+                "dry_run": True,
+            }
+        )
+        assert result.success, result.error
+        assert result.cost_usd == 0.0
+        assert fake_http.calls == []
+        assert result.data["dry_run"] is True
+        assert result.data["estimated_cost_usd"] is None
+        assert result.data["cost_status"] == "quote_required"
+        assert result.data["endpoint"] == "https://api.magnific.com/v1/ai/image-upscaler"
+        assert result.data["requires_upload"] is False
+
+
+class TestLocalValidation:
+    @pytest.mark.parametrize(
+        ("inputs", "match"),
+        [
+            ({}, "input_path or input_url"),
+            (
+                {
+                    "input_path": "/tmp/a.png",
+                    "input_url": "https://example.com/a.png",
+                },
+                "not both",
+            ),
+            ({"input_url": "http://example.com/a.png"}, "https://"),
+            ({"input_url": "not-a-url"}, "https://"),
+            ({"input_path": "/nonexistent/does_not_exist.png"}, "not found"),
+            ({"input_url": "https://example.com/a.png", "scale_factor": "3x"}, "scale_factor"),
+            ({"input_url": "https://example.com/a.png", "creativity": 11}, "creativity"),
+            ({"input_url": "https://example.com/a.png", "creativity": -11}, "creativity"),
+            ({"input_url": "https://example.com/a.png", "hdr": True}, "hdr"),
+            ({"input_url": "https://example.com/a.png", "optimized_for": "unknown"}, "optimized_for"),
+            ({"input_url": "https://example.com/a.png", "engine": "bad_engine"}, "engine"),
+            ({"input_url": "https://example.com/a.png", "sharpen": 50}, "Additional properties"),
+            (
+                {
+                    "input_url": "https://example.com/a.png",
+                    "provider_params": {"unknown_param": 123},
+                },
+                "Additional properties",
+            ),
+            (
+                {
+                    "input_url": "https://example.com/a.png",
+                    "provider_params": {"webhook_url": "http://insecure.example.com/hook"},
+                },
+                "webhook_url",
+            ),
+            (
+                {
+                    "input_url": "https://example.com/a.png",
+                    "provider_params": "not-a-dict",
+                },
+                "provider_params",
+            ),
+            ({"input_url": "https://example.com/a.png", "mode": "bogus"}, "Unsupported mode"),
+        ],
+    )
+    def test_invalid_inputs_rejected_before_any_http_call(
+        self, magnific_env, fake_http, inputs, match
+    ):
+        result = MagnificImageUpscale().execute(inputs)
+        assert result.success is False
+        assert result.cost_usd == 0.0
+        assert match.lower() in (result.error or "").lower(), result.error
+        assert fake_http.calls == []
+
+    def test_empty_local_file_rejected_before_http_call(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        empty = tmp_path / "empty.png"
+        empty.write_bytes(b"")
+        result = MagnificImageUpscale().execute({"input_path": str(empty)})
+        assert result.success is False
+        assert "empty" in (result.error or "").lower()
+        assert fake_http.calls == []
+
+    def test_non_https_base_url_rejected_before_http_call(
+        self, magnific_env, fake_http, monkeypatch
+    ):
+        monkeypatch.setenv("MAGNIFIC_API_BASE_URL", "http://api.magnific.com")
+        result = MagnificImageUpscale().execute(
+            {"input_url": "https://example.com/photo.png"}
+        )
+        assert result.success is False
+        assert "https://" in (result.error or "")
+        assert fake_http.calls == []
+
+    def test_execute_without_api_key_fails_with_setup_hint_and_no_http(
+        self, no_magnific_env, fake_http
+    ):
+        result = MagnificImageUpscale().execute(
+            {"input_url": "https://example.com/photo.png"}
+        )
+        assert result.success is False
+        assert result.cost_usd == 0.0
+        assert "MAGNIFIC_API_KEY" in (result.error or "")
+        assert fake_http.calls == []
+
+
+TASK_ID = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+CDN_URL = "https://cdn-magnific.example.com/outputs/upscaled_123.jpg?sig=abc"
+
+
+def _task_envelope(status: str, *, generated: list[str] | None = None, task_id: str = TASK_ID):
+    return {
+        "data": {
+            "task_id": task_id,
+            "status": status,
+            "generated": list(generated or []),
+        }
+    }
+
+
+class TestCreativeModeEndToEnd:
+    def test_local_image_base64_submit_poll_and_atomic_download(
+        self, magnific_env, fake_http, tmp_path, monkeypatch
+    ):
+        monkeypatch.setenv("MAGNIFIC_WEBHOOK_URL", "https://ambient.invalid/ignored")
+        src = tmp_path / "concept.png"
+        raw_bytes = b"\x89PNG\r\n\x1a\nraw-original-bytes"
+        src.write_bytes(raw_bytes)
+        out = tmp_path / "renders" / "concept_4x.png"
+
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            _task_envelope("IN_PROGRESS"),
+            _task_envelope("PROCESSING"),
+            _task_envelope("COMPLETED", generated=[CDN_URL]),
+        )
+        fake_http.add(
+            "GET",
+            CDN_URL,
+            FakeResponse(
+                200,
+                content=b"\xff\xd8\xff\xe0upscaled-jpeg-bytes",
+                headers={"Content-Type": "image/jpeg; charset=binary"},
+            ),
+        )
+
+        result = MagnificImageUpscale().execute(
+            {
+                "input_path": str(src),
+                "output_path": str(out),
+                "mode": "creative",
+                "scale_factor": "4x",
+                "optimized_for": "art_n_illustration",
+                "prompt": "crisp watercolor brushwork",
+                "creativity": 4,
+                "hdr": 2,
+                "resemblance": -1,
+                "fractality": 3,
+                "engine": "magnific_sparkle",
+                "filter_nsfw": True,
+                "provider_params": {"webhook_url": "https://hooks.example.com/magnific"},
+            }
+        )
+
+        assert result.success, result.error
+        assert result.cost_usd is None
+        assert result.artifacts == [str(out)]
+        assert out.exists()
+        assert out.read_bytes() == b"\xff\xd8\xff\xe0upscaled-jpeg-bytes"
+        assert not out.with_name(out.name + ".part").exists()
+
+        posts = fake_http.by("POST", "/v1/ai/image-upscaler")
+        assert len(posts) == 1
+        assert posts[0]["url"] == "https://api.magnific.com/v1/ai/image-upscaler"
+        assert posts[0]["headers"]["x-magnific-api-key"] == "mag-test-key"
+        sent = posts[0]["json"]
+        assert sent == {
+            "image": base64.b64encode(raw_bytes).decode("ascii"),
+            "scale_factor": "4x",
+            "optimized_for": "art_n_illustration",
+            "prompt": "crisp watercolor brushwork",
+            "creativity": 4,
+            "hdr": 2,
+            "resemblance": -1,
+            "fractality": 3,
+            "engine": "magnific_sparkle",
+            "filter_nsfw": True,
+            "webhook_url": "https://hooks.example.com/magnific",
+        }
+
+        polls = fake_http.by("GET", f"/v1/ai/image-upscaler/{TASK_ID}")
+        assert len(polls) == 3
+        assert all(p["headers"]["x-magnific-api-key"] == "mag-test-key" for p in polls)
+
+        assert result.data["provider"] == "magnific"
+        assert result.data["mode"] == "creative"
+        assert result.data["task_id"] == TASK_ID
+        assert result.data["status"] == "COMPLETED"
+        assert result.data["output_path"] == str(out)
+        assert result.data["primary_output_path"] == str(out)
+        assert result.data["output_paths"] == [str(out)]
+        assert result.data["generated_urls"] == [CDN_URL]
+        # Preserves caller extension (.png) while reporting actual served content type
+        assert result.data["format"] == "image/jpeg"
+        assert result.data["cost_status"] == "unquoted"
+        assert result.data["billing_model"] == "credits"
+
+    def test_input_url_freepik_fallback_and_base_url_override(
+        self, freepik_fallback_env, fake_http, tmp_path, monkeypatch
+    ):
+        monkeypatch.setenv("MAGNIFIC_API_BASE_URL", "https://staging.magnific.test///")
+        monkeypatch.setenv("MAGNIFIC_WEBHOOK_URL", "https://ambient.invalid/should-not-send")
+        out = tmp_path / "url_out.webp"
+
+        # Also verifies flat top-level response envelope tolerance (without 'data' wrapper)
+        fake_http.add(
+            "POST",
+            "https://staging.magnific.test/v1/ai/image-upscaler",
+            {"task_id": TASK_ID, "status": "CREATED", "generated": []},
+        )
+        fake_http.add(
+            "GET",
+            f"https://staging.magnific.test/v1/ai/image-upscaler/{TASK_ID}",
+            {"task_id": TASK_ID, "status": "COMPLETED", "generated": [CDN_URL]},
+        )
+        fake_http.add(
+            "GET",
+            CDN_URL,
+            FakeResponse(200, content=b"RIFFwebp", headers={"Content-Type": "image/webp"}),
+        )
+
+        result = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/frame.png",
+                "output_path": str(out),
+            }
+        )
+
+        assert result.success, result.error
+        assert result.cost_usd is None
+        assert out.read_bytes() == b"RIFFwebp"
+        assert result.data["format"] == "image/webp"
+
+        posts = fake_http.by("POST", "/v1/ai/image-upscaler")
+        assert len(posts) == 1
+        assert posts[0]["url"] == "https://staging.magnific.test/v1/ai/image-upscaler"
+        assert posts[0]["headers"]["x-magnific-api-key"] == "fpk-fallback-key"
+        assert posts[0]["json"] == {"image": "https://assets.example.com/frame.png"}
+        assert "webhook_url" not in posts[0]["json"]
+
+
+class TestCdnKeyIsolation:
+    def test_cdn_download_and_cross_host_redirect_never_send_api_key(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        hop1 = "https://cdn-origin.magnific.test/outputs/redirect-me"
+        hop2 = "https://storage.googleapis.com/magnific-bucket/final.png"
+        out = tmp_path / "redirected.png"
+
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            _task_envelope("COMPLETED", generated=[hop1]),
+        )
+        fake_http.add(
+            "GET",
+            hop1,
+            FakeResponse(302, headers={"Location": hop2}),
+        )
+        fake_http.add(
+            "GET",
+            hop2,
+            FakeResponse(
+                200,
+                content=b"\x89PNGfinal-data",
+                headers={"Content-Type": "image/png"},
+            ),
+        )
+
+        result = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/in.png",
+                "output_path": str(out),
+            }
+        )
+
+        assert result.success, result.error
+        assert out.read_bytes() == b"\x89PNGfinal-data"
+
+        cdn_calls = fake_http.by("GET", "cdn-origin.magnific.test") + fake_http.by(
+            "GET", "storage.googleapis.com"
+        )
+        assert len(cdn_calls) == 2
+        for call in cdn_calls:
+            headers = {str(k).lower(): v for k, v in (call.get("headers") or {}).items()}
+            assert "x-magnific-api-key" not in headers
+            assert call.get("allow_redirects") is False
+
+    def test_cdn_redirect_downgrade_to_http_is_rejected_and_preserves_resume_job(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        hop1 = "https://cdn-origin.magnific.test/outputs/bad-redirect"
+        out = tmp_path / "should_not_exist.png"
+
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            _task_envelope("COMPLETED", generated=[hop1]),
+        )
+        fake_http.add(
+            "GET",
+            hop1,
+            FakeResponse(302, headers={"Location": "http://insecure.example.com/leak.png"}),
+        )
+
+        result = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/in.png",
+                "output_path": str(out),
+            }
+        )
+
+        assert result.success is False
+        assert not out.exists()
+        assert "https://" in (result.error or "")
+        assert result.data["resume_job"]["task_id"] == TASK_ID
+        assert result.data["resume_job"]["status"] == "COMPLETED"
+        assert fake_http.by("GET", "insecure.example.com") == []
+
+    def test_cdn_empty_body_rejected_without_creating_output_file(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        out = tmp_path / "empty_out.png"
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            _task_envelope("COMPLETED", generated=[CDN_URL]),
+        )
+        fake_http.add("GET", CDN_URL, FakeResponse(200, content=b""))
+
+        result = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/in.png",
+                "output_path": str(out),
+            }
+        )
+
+        assert result.success is False
+        assert not out.exists()
+        assert "empty" in (result.error or "").lower()
+        assert result.data["resume_job"]["status"] == "COMPLETED"
+        assert result.data["resume_job"]["generated"] == [CDN_URL]
+
+
+class TestZeroRetrySubmitAndErrors:
+    @pytest.mark.parametrize(
+        "failure",
+        [
+            RequestsTimeout("submit timed out"),
+            RequestsConnectionError("reset by peer"),
+            FakeResponse(
+                502,
+                {"request_id": "req-502", "message": "Bad Gateway"},
+            ),
+            FakeResponse(
+                504,
+                {"request_id": "req-504", "message": "Gateway Timeout"},
+            ),
+        ],
+    )
+    def test_paid_post_is_never_retried_on_timeout_or_5xx(
+        self, magnific_env, fake_http, failure
+    ):
+        fake_http.add("POST", "/v1/ai/image-upscaler", failure)
+
+        result = MagnificImageUpscale().execute(
+            {"input_url": "https://assets.example.com/in.png"}
+        )
+
+        assert result.success is False
+        assert len(fake_http.by("POST", "/v1/ai/image-upscaler")) == 1
+        assert "dashboard" in (result.error or "").lower()
+        assert result.cost_usd is None
+        assert result.data["retryable"] is False
+
+    @pytest.mark.parametrize(
+        ("invalid_params", "expected_snippet"),
+        [
+            (
+                [{"name": "prompt", "field": "body.prompt", "reason": "Too long"}],
+                "body.prompt: Too long",
+            ),
+            (["scale_factor"], "scale_factor"),
+            ({"creativity": "must be <= 10"}, "creativity: must be <= 10"),
+        ],
+    )
+    def test_400_surfaces_request_id_and_invalid_params_without_retry(
+        self, magnific_env, fake_http, invalid_params, expected_snippet
+    ):
+        fake_http.add(
+            "POST",
+            "/v1/ai/image-upscaler",
+            FakeResponse(
+                400,
+                {
+                    "request_id": "ak-req-400",
+                    "message": "Validation error",
+                    "invalid_params": invalid_params,
+                },
+            ),
+        )
+
+        result = MagnificImageUpscale().execute(
+            {"input_url": "https://assets.example.com/in.png"}
+        )
+
+        assert result.success is False
+        assert result.cost_usd == 0.0
+        assert len(fake_http.by("POST", "/v1/ai/image-upscaler")) == 1
+        assert "ak-req-400" in (result.error or "")
+        assert expected_snippet in (result.error or "")
+        assert result.data["request_id"] == "ak-req-400"
+        assert result.data["status_code"] == 400
+
+    def test_402_uses_header_request_id_and_detail_fallback(
+        self, magnific_env, fake_http
+    ):
+        fake_http.add(
+            "POST",
+            "/v1/ai/image-upscaler",
+            FakeResponse(
+                402,
+                {"detail": "Insufficient credits"},
+                headers={"X-Request-Id": "hdr-req-402"},
+            ),
+        )
+
+        result = MagnificImageUpscale().execute(
+            {"input_url": "https://assets.example.com/in.png"}
+        )
+
+        assert result.success is False
+        assert result.cost_usd == 0.0
+        assert "Insufficient credits" in (result.error or "")
+        assert "hdr-req-402" in (result.error or "")
+        assert result.data["request_id"] == "hdr-req-402"
+
+    def test_terminal_failed_task_stops_polling_immediately(
+        self, magnific_env, fake_http
+    ):
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            _task_envelope("IN_PROGRESS"),
+            _task_envelope("FAILED"),
+        )
+
+        result = MagnificImageUpscale().execute(
+            {"input_url": "https://assets.example.com/in.png"}
+        )
+
+        assert result.success is False
+        assert result.data["task_id"] == TASK_ID
+        assert result.data["status"] == "FAILED"
+        assert result.data["retryable"] is False
+        assert len(fake_http.by("GET", f"/v1/ai/image-upscaler/{TASK_ID}")) == 2
+
+
+class TestCheckpointAndResume:
+    def test_job_path_written_immediately_after_post_before_first_poll(
+        self, magnific_env, fake_clock, monkeypatch, tmp_path
+    ):
+        job_path = tmp_path / "jobs" / "magnific.json"
+        out = tmp_path / "out.png"
+        checkpoint_seen_before_poll: list[dict[str, Any]] = []
+
+        def on_request(method: str, url: str, _kwargs: dict[str, Any]) -> None:
+            if method == "GET" and f"/v1/ai/image-upscaler/{TASK_ID}" in url:
+                assert job_path.exists(), "job_path must be persisted before polling begins"
+                assert not job_path.with_name(job_path.name + ".part").exists()
+                checkpoint_seen_before_poll.append(
+                    json.loads(job_path.read_text(encoding="utf-8"))
+                )
+
+        fake = FakeRequests(on_request=on_request)
+        monkeypatch.setattr(magnific_client, "requests", fake)
+        fake.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            _task_envelope("COMPLETED", generated=[CDN_URL]),
+        )
+        fake.add(
+            "GET",
+            CDN_URL,
+            FakeResponse(200, content=b"png-bytes", headers={"Content-Type": "image/png"}),
+        )
+
+        result = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/in.png",
+                "output_path": str(out),
+                "job_path": str(job_path),
+            }
+        )
+
+        assert result.success, result.error
+        assert len(checkpoint_seen_before_poll) == 1
+        saved = checkpoint_seen_before_poll[0]
+        assert saved["provider"] == "magnific"
+        assert saved["tool"] == "magnific_image_upscale"
+        assert saved["mode"] == "creative"
+        assert saved["task_id"] == TASK_ID
+        assert saved["status_url"] == f"https://api.magnific.com/v1/ai/image-upscaler/{TASK_ID}"
+        assert saved["output_path"] == str(out)
+        assert saved["submitted_at"] == "2026-12-17T12:00:00Z"
+
+    def test_poll_timeout_then_resume_from_job_path_file_does_not_resubmit(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        job_path = tmp_path / "jobs" / "timeout.json"
+        out = tmp_path / "final.png"
+
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add("GET", f"/v1/ai/image-upscaler/{TASK_ID}", _task_envelope("IN_PROGRESS"))
+
+        first = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/in.png",
+                "output_path": str(out),
+                "job_path": str(job_path),
+                "poll_timeout": 3.0,
+                "poll_interval": 1.0,
+            }
+        )
+
+        assert first.success is False
+        assert first.cost_usd is None
+        assert first.data["task_id"] == TASK_ID
+        assert first.data["status"] == "IN_PROGRESS"
+        assert first.data["job_path"] == str(job_path)
+        assert first.data["resume_job"]["task_id"] == TASK_ID
+        assert job_path.exists()
+        assert len(fake_http.by("POST", "/v1/ai/image-upscaler")) == 1
+
+        # Resume directly from the saved JSON checkpoint path
+        fake_http._routes.clear()
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            _task_envelope("COMPLETED", generated=[CDN_URL]),
+        )
+        fake_http.add(
+            "GET",
+            CDN_URL,
+            FakeResponse(200, content=b"recovered-png", headers={"Content-Type": "image/png"}),
+        )
+
+        second = MagnificImageUpscale().execute({"resume_job": str(job_path)})
+        assert second.success, second.error
+        assert second.cost_usd is None
+        assert out.read_bytes() == b"recovered-png"
+        assert len(fake_http.by("POST", "/v1/ai/image-upscaler")) == 1
+
+    def test_post_completion_download_failure_recovers_without_resubmit_or_repoll(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        job_path = tmp_path / "jobs" / "dl_fail.json"
+        out = tmp_path / "dl_recovered.png"
+
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            _task_envelope("COMPLETED", generated=[CDN_URL]),
+        )
+        fake_http.add("GET", CDN_URL, RequestsConnectionError("CDN dropped connection"))
+
+        first = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/in.png",
+                "output_path": str(out),
+                "job_path": str(job_path),
+            }
+        )
+
+        assert first.success is False
+        assert first.cost_usd is None
+        assert first.data["resume_job"]["status"] == "COMPLETED"
+        assert first.data["resume_job"]["generated"] == [CDN_URL]
+        persisted = json.loads(job_path.read_text(encoding="utf-8"))
+        assert persisted["status"] == "COMPLETED"
+        assert persisted["generated"] == [CDN_URL]
+        assert len(fake_http.by("POST", "/v1/ai/image-upscaler")) == 1
+        assert len(fake_http.by("GET", f"/v1/ai/image-upscaler/{TASK_ID}")) == 1
+
+        # Retry download using returned resume_job dict -> 0 new POSTs and 0 new status polls
+        fake_http._routes.clear()
+        fake_http.add(
+            "GET",
+            CDN_URL,
+            FakeResponse(200, content=b"cdn-ok-now", headers={"Content-Type": "image/png"}),
+        )
+
+        second = MagnificImageUpscale().execute({"resume_job": first.data["resume_job"]})
+        assert second.success, second.error
+        assert out.read_bytes() == b"cdn-ok-now"
+        assert len(fake_http.by("POST", "/v1/ai/image-upscaler")) == 1
+        assert len(fake_http.by("GET", f"/v1/ai/image-upscaler/{TASK_ID}")) == 1
+
+    @pytest.mark.parametrize(
+        ("bad_resume", "match"),
+        [
+            (
+                {
+                    "provider": "pika",
+                    "tool": "pika_video",
+                    "task_id": "x",
+                    "status_url": "https://api.magnific.com/v1/ai/image-upscaler/x",
+                },
+                "does not belong",
+            ),
+            (
+                {
+                    "provider": "magnific",
+                    "tool": "magnific_video_upscale",
+                    "task_id": "x",
+                    "status_url": "https://api.magnific.com/v1/ai/video-upscaler/x",
+                },
+                "does not belong",
+            ),
+            (
+                {
+                    "provider": "magnific",
+                    "tool": "magnific_image_upscale",
+                    "task_id": "x",
+                    "status_url": "http://insecure.example/x",
+                },
+                "https://",
+            ),
+            ("/nonexistent/checkpoint.json", "not found"),
+        ],
+    )
+    def test_invalid_or_foreign_resume_job_rejected_before_http(
+        self, magnific_env, fake_http, bad_resume, match
+    ):
+        result = MagnificImageUpscale().execute({"resume_job": bad_resume})
+        assert result.success is False
+        assert result.cost_usd == 0.0
+        assert match in (result.error or "")
+        assert fake_http.calls == []
+
+
+class TestMonotonicPollingResilience:
+    def test_polls_before_sleeping_with_progressive_backoff_and_deadline_cap(
+        self, magnific_env, fake_clock, monkeypatch
+    ):
+        poll_times: list[float] = []
+        poll_timeouts: list[float] = []
+
+        def on_request(method: str, url: str, kwargs: dict[str, Any]) -> None:
+            if method == "GET" and f"/v1/ai/image-upscaler/{TASK_ID}" in url:
+                poll_times.append(fake_clock.now)
+                poll_timeouts.append(kwargs["timeout"])
+
+        fake = FakeRequests(on_request=on_request)
+        monkeypatch.setattr(magnific_client, "requests", fake)
+        fake.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake.add("GET", f"/v1/ai/image-upscaler/{TASK_ID}", _task_envelope("IN_PROGRESS"))
+
+        start = fake_clock.now
+        result = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/in.png",
+                "poll_timeout": 10.0,
+                "poll_interval": 1.0,
+            }
+        )
+
+        assert result.success is False
+        assert poll_times[0] == start, "must poll immediately before first sleep"
+        assert fake_clock.now == pytest.approx(start + 10.0)
+        assert sum(fake_clock.sleeps) == pytest.approx(10.0)
+        # Progressive backoff: 1.0 -> 1.5 -> 2.25 -> 3.375 -> remaining 1.875
+        assert fake_clock.sleeps == pytest.approx([1.0, 1.5, 2.25, 3.375, 1.875])
+        # Every attempt timeout stays within remaining monotonic budget
+        for t_call, req_timeout in zip(poll_times, poll_timeouts):
+            remaining = (start + 10.0) - t_call
+            assert req_timeout <= remaining + 1e-9
+
+    def test_alternating_transport_errors_and_pending_polls_respect_monotonic_deadline(
+        self, magnific_env, fake_clock, monkeypatch
+    ):
+        def on_request(method: str, url: str, _kwargs: dict[str, Any]) -> None:
+            if method == "GET" and f"/v1/ai/image-upscaler/{TASK_ID}" in url:
+                # Each HTTP attempt consumes 0.5s of wall-clock time
+                fake_clock.now += 0.5
+
+        fake = FakeRequests(on_request=on_request)
+        monkeypatch.setattr(magnific_client, "requests", fake)
+        fake.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        # Alternating transport errors, 503s, and pending polls would loop forever
+        # if deadline were not enforced strictly across every attempt.
+        alternating = [
+            RequestsConnectionError("blip 1"),
+            _task_envelope("IN_PROGRESS"),
+            RequestsTimeout("blip 2"),
+            _task_envelope("IN_PROGRESS"),
+            FakeResponse(503, {"request_id": "req-503", "message": "busy"}),
+            _task_envelope("IN_PROGRESS"),
+            RequestsConnectionError("blip 3"),
+            _task_envelope("IN_PROGRESS"),
+            RequestsTimeout("blip 4"),
+            _task_envelope("IN_PROGRESS"),
+        ]
+        fake.add("GET", f"/v1/ai/image-upscaler/{TASK_ID}", *alternating)
+
+        start = fake_clock.now
+        result = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/in.png",
+                "poll_timeout": 6.0,
+                "poll_interval": 1.0,
+            }
+        )
+
+        assert result.success is False
+        assert fake_clock.now <= start + 6.0 + 1e-9
+        assert result.data["resume_job"]["task_id"] == TASK_ID
+        assert result.data["task_id"] == TASK_ID
+        assert len(fake.by("POST", "/v1/ai/image-upscaler")) == 1
+
+    def test_five_consecutive_transport_errors_abort_cleanly_with_resume_job(
+        self, magnific_env, fake_http
+    ):
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            RequestsConnectionError("err 1"),
+            RequestsTimeout("err 2"),
+            FakeResponse(503, {"request_id": "r3", "message": "unavailable"}),
+            RequestsConnectionError("err 4"),
+            RequestsTimeout("err 5"),
+            _task_envelope("COMPLETED", generated=[CDN_URL]),
+        )
+
+        result = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/in.png",
+                "poll_timeout": 300.0,
+                "poll_interval": 1.0,
+            }
+        )
+
+        assert result.success is False
+        assert "5 consecutive" in (result.error or "")
+        assert len(fake_http.by("GET", f"/v1/ai/image-upscaler/{TASK_ID}")) == 5
+        assert result.data["resume_job"]["task_id"] == TASK_ID
+        assert result.data["retryable"] is True
+
+    def test_valid_poll_resets_consecutive_error_counter(
+        self, magnific_env, fake_http, tmp_path
+    ):
+        out = tmp_path / "recovered_after_blips.png"
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            RequestsConnectionError("e1"),
+            RequestsTimeout("e2"),
+            FakeResponse(502, {"message": "e3"}),
+            RequestsConnectionError("e4"),
+            _task_envelope("IN_PROGRESS"),  # resets consecutive counter
+            FakeResponse(503, {"message": "e5"}),
+            RequestsTimeout("e6"),
+            RequestsConnectionError("e7"),
+            FakeResponse(500, {"message": "e8"}),
+            _task_envelope("COMPLETED", generated=[CDN_URL]),
+        )
+        fake_http.add(
+            "GET",
+            CDN_URL,
+            FakeResponse(200, content=b"ok-after-blips", headers={"Content-Type": "image/png"}),
+        )
+
+        result = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/in.png",
+                "output_path": str(out),
+                "poll_timeout": 300.0,
+                "poll_interval": 1.0,
+            }
+        )
+
+        assert result.success, result.error
+        assert out.read_bytes() == b"ok-after-blips"
+        assert len(fake_http.by("GET", f"/v1/ai/image-upscaler/{TASK_ID}")) == 10
+
+    def test_4xx_during_polling_fails_immediately_with_request_id(
+        self, magnific_env, fake_http
+    ):
+        fake_http.add("POST", "/v1/ai/image-upscaler", _task_envelope("CREATED"))
+        fake_http.add(
+            "GET",
+            f"/v1/ai/image-upscaler/{TASK_ID}",
+            FakeResponse(
+                404,
+                {"request_id": "ak-poll-404", "message": "Task not found"},
+            ),
+            _task_envelope("COMPLETED", generated=[CDN_URL]),
+        )
+
+        result = MagnificImageUpscale().execute(
+            {
+                "input_url": "https://assets.example.com/in.png",
+                "poll_timeout": 300.0,
+                "poll_interval": 1.0,
+            }
+        )
+
+        assert result.success is False
+        assert len(fake_http.by("GET", f"/v1/ai/image-upscaler/{TASK_ID}")) == 1
+        assert "ak-poll-404" in (result.error or "")
+        assert result.data["request_id"] == "ak-poll-404"
+        assert result.data["status_code"] == 404
+        assert result.data["resume_job"]["task_id"] == TASK_ID
+
+
+
+
+
+
+
