@@ -24,6 +24,8 @@ from tools.magnific_client import (
 
 IMAGE_MODE_ROUTES = {
     "creative": "image_creative",
+    "precision_v1": "image_precision_v1",
+    "precision_v2": "image_precision_v2",
 }
 
 KNOWN_IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp"})
@@ -39,6 +41,7 @@ class MagnificImageUpscale(MagnificBaseTool):
         "image_upscale": True,
         "video_upscale": False,
         "creative_upscale": True,
+        "precision_upscale": True,
         "local_file_input": True,
         "url_input": True,
         "resume_from_checkpoint": True,
@@ -46,6 +49,7 @@ class MagnificImageUpscale(MagnificBaseTool):
     best_for = [
         "cloud image upscaling without a local GPU",
         "prompt-guided creative detail synthesis up to 16x",
+        "faithful non-hallucinating precision upscaling for logos, screenshots, UI assets, and photography",
     ]
     not_good_for = [
         "video clips (use magnific_video_upscale or upscale)",
@@ -79,14 +83,17 @@ class MagnificImageUpscale(MagnificBaseTool):
             },
             "mode": {
                 "type": "string",
-                "enum": ["creative"],
+                "enum": ["creative", "precision_v1", "precision_v2"],
                 "default": "creative",
                 "description": "Magnific image upscaler mode.",
             },
             "scale_factor": {
-                "type": "string",
-                "enum": ["2x", "4x", "8x", "16x"],
-                "default": "2x",
+                "type": ["string", "integer"],
+                "description": (
+                    "Upscale factor: '2x', '4x', '8x', or '16x' for creative mode; "
+                    "integer 2..16 or numeric string '2'..'16' (without 'x') for precision_v2; "
+                    "not accepted in precision_v1."
+                ),
             },
             "optimized_for": {
                 "type": "string",
@@ -118,7 +125,34 @@ class MagnificImageUpscale(MagnificBaseTool):
                 ],
                 "default": "automatic",
             },
+            "sharpen": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Sharpening intensity 0..100 for precision modes (precision_v1 default 50, precision_v2 default 7).",
+            },
+            "smart_grain": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Smart grain intensity 0..100 for precision modes (default 7).",
+            },
+            "ultra_detail": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Ultra detail intensity 0..100 for precision modes (default 30).",
+            },
+            "flavor": {
+                "type": "string",
+                "enum": ["sublime", "photo", "photo_denoiser"],
+                "description": "Upscaling flavor for precision_v2 mode only.",
+            },
             "filter_nsfw": {"type": "boolean", "default": False},
+            "webhook_url": {
+                "type": "string",
+                "description": "Optional HTTPS callback URL notified when the task completes.",
+            },
             "provider_params": {
                 "type": "object",
                 "description": "Validated route-specific Magnific API fields (such as webhook_url).",
