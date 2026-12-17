@@ -59,6 +59,41 @@ SUBMIT_TIMEOUT = 60.0
 POLL_REQUEST_TIMEOUT = 30.0
 DOWNLOAD_TIMEOUT = 120.0
 MAX_DOWNLOAD_REDIRECTS = 5
+UPLOAD_TIMEOUT = 300.0
+MAX_UPLOAD_REDIRECTS = 5
+MAX_UPLOAD_FILE_SIZE_BYTES = 1024**3  # 1 GiB (1,073,741,824 bytes)
+UPLOAD_STREAM_THRESHOLD_BYTES = 16 * 1024 * 1024
+
+VIDEO_UPLOAD_MIME_TYPES = frozenset({"video/mp4", "video/webm", "video/quicktime"})
+ALL_UPLOAD_MIME_TYPES = frozenset(
+    {
+        "image/png",
+        "image/jpeg",
+        "image/webp",
+        "video/mp4",
+        "video/webm",
+        "video/quicktime",
+        "audio/mpeg",
+        "audio/wav",
+        "audio/mp4",
+        "audio/webm",
+        "audio/ogg",
+    }
+)
+_UPLOAD_EXT_TO_MIME = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".mp4": "video/mp4",
+    ".webm": "video/webm",
+    ".mov": "video/quicktime",
+    ".qt": "video/quicktime",
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".m4a": "audio/mp4",
+    ".ogg": "audio/ogg",
+}
 
 COMMON_TOOL_INPUT_KEYS = frozenset(
     {
@@ -159,6 +194,17 @@ class DownloadedOutputs:
     generated_urls: list[str]
     primary_url: str
     format: str
+
+
+@dataclass(frozen=True)
+class UploadedAsset:
+    """Result of uploading a local media file via Magnific's Upload Files API."""
+
+    file_id: str
+    asset_url: str
+    content_type: str
+    expires_in: int
+    asset_url_expires_in: int
 
 
 def get_api_key() -> str | None:
@@ -262,6 +308,41 @@ def resolve_input_source(inputs: dict[str, Any]) -> tuple[Path | None, str | Non
         return path, None
 
     return None, validate_https_url(raw_url, field_name="input_url")
+
+
+def detect_upload_mime_type(path: Path) -> str | None:
+    """Resolve the upload Content-Type for a local media file."""
+    suffix = path.suffix.lower()
+    if suffix in _UPLOAD_EXT_TO_MIME:
+        return _UPLOAD_EXT_TO_MIME[suffix]
+    guessed = mimetypes.guess_type(str(path))[0]
+    return guessed.lower() if guessed else None
+
+
+def validate_upload_file(
+    path: Path,
+    *,
+    allowed_content_types: frozenset[str] = ALL_UPLOAD_MIME_TYPES,
+) -> tuple[str, int]:
+    """Validate local file existence, size <= 1 GiB, and allowed upload MIME type."""
+    if not path.exists() or not path.is_file():
+        raise ValueError(f"Input file not found: {path}")
+    size = path.stat().st_size
+    if size == 0:
+        raise ValueError(f"Input file is empty: {path}")
+    if size > MAX_UPLOAD_FILE_SIZE_BYTES:
+        raise ValueError(
+            f"Input file exceeds Magnific 1 GiB upload limit "
+            f"({size} bytes > {MAX_UPLOAD_FILE_SIZE_BYTES} bytes): {path}"
+        )
+    content_type = detect_upload_mime_type(path)
+    if not content_type or content_type not in allowed_content_types:
+        supported = ", ".join(sorted(allowed_content_types))
+        raise ValueError(
+            f"Unsupported upload MIME type {content_type or path.suffix or 'unknown'!r} "
+            f"for {path.name}; supported types: {supported}"
+        )
+    return content_type, size
 
 
 def load_job(resume_job: Any) -> dict[str, Any]:
@@ -374,6 +455,53 @@ def parse_task_response(body: Any) -> dict[str, Any]:
     }
 
 
+def parse_upload_response(body: Any) -> dict[str, Any]:
+    """Parse Magnific's Upload Files API response (top-level 'files' array, no 'data' wrapper)."""
+    if not isinstance(body, dict):
+        raise MagnificError(
+            f"Magnific upload response returned an unexpected payload: {str(body)[:200]}"
+        )
+    files = body.get("files")
+    if not isinstance(files, list) or not files or not isinstance(files[0], dict):
+        raise MagnificError(
+            "Magnific upload response must include a non-empty top-level 'files' array"
+        )
+    item = files[0]
+
+    file_id = item.get("file_id")
+    if not isinstance(file_id, str) or not file_id.strip():
+        raise MagnificError("Magnific upload response missing required 'file_id'")
+
+    upload_url = validate_https_url(item.get("upload_url"), field_name="upload_url")
+    asset_url = validate_https_url(item.get("asset_url"), field_name="asset_url")
+
+    raw_headers = item.get("headers")
+    if not isinstance(raw_headers, dict):
+        raise MagnificError("Magnific upload response missing required signed 'headers' object")
+    signed_headers = {
+        str(k): str(v)
+        for k, v in raw_headers.items()
+        if v is not None and str(k).lower() != API_KEY_HEADER
+    }
+
+    expires_in = item.get("expires_in")
+    if isinstance(expires_in, bool) or not isinstance(expires_in, int):
+        raise MagnificError("Magnific upload response missing integer 'expires_in'")
+
+    asset_url_expires_in = item.get("asset_url_expires_in")
+    if isinstance(asset_url_expires_in, bool) or not isinstance(asset_url_expires_in, int):
+        raise MagnificError("Magnific upload response missing integer 'asset_url_expires_in'")
+
+    return {
+        "file_id": file_id.strip(),
+        "upload_url": upload_url,
+        "headers": signed_headers,
+        "expires_in": expires_in,
+        "asset_url": asset_url,
+        "asset_url_expires_in": asset_url_expires_in,
+    }
+
+
 def _normalize_content_type(header_value: str | None, url: str, output_path: Path) -> str:
     if header_value:
         mime = header_value.split(";", 1)[0].strip().lower()
@@ -407,6 +535,130 @@ class MagnificClient:
         if json_body:
             headers["Content-Type"] = "application/json"
         return headers
+
+    def upload_file(
+        self,
+        path: Path,
+        *,
+        allowed_content_types: frozenset[str] = ALL_UPLOAD_MIME_TYPES,
+        timeout: float = UPLOAD_TIMEOUT,
+    ) -> UploadedAsset:
+        """Upload a local file via Magnific's native pre-signed Upload Files API.
+
+        Step 1 requests a pre-signed URL via authenticated ``POST /v1/ai/uploads/request-url``.
+        Step 2 executes an unauthenticated ``PUT`` with the exact returned signed headers
+        and zero ``x-magnific-api-key`` header (including across HTTPS redirects).
+        """
+        content_type, size = validate_upload_file(
+            path, allowed_content_types=allowed_content_types
+        )
+        contract = get_route_contract("uploads_request_url")
+        request_payload = {"files": [{"content_type": content_type}]}
+        validate_route_payload("uploads_request_url", request_payload)
+
+        request_url = validate_https_url(
+            f"{self.base_url}{contract['call']['path']}",
+            field_name="upload_request_url",
+        )
+        try:
+            init_response = requests.request(
+                "POST",
+                request_url,
+                headers=self._auth_headers(json_body=True),
+                json=request_payload,
+                timeout=SUBMIT_TIMEOUT,
+            )
+        except RequestException as exc:
+            raise MagnificAPIError(
+                f"Magnific upload URL request failed: {exc}",
+                retryable=True,
+                ambiguous_submit=False,
+            ) from exc
+
+        init_status = int(getattr(init_response, "status_code", 0) or 0)
+        if init_status >= 400:
+            raise format_api_error(init_response, context="Magnific upload URL request")
+
+        try:
+            init_body = init_response.json()
+        except Exception as exc:
+            raise MagnificError(
+                "Magnific upload URL request returned non-JSON body: "
+                f"{str(getattr(init_response, 'text', ''))[:200]}"
+            ) from exc
+
+        upload_info = parse_upload_response(init_body)
+        put_headers = dict(upload_info["headers"])
+        current_url = upload_info["upload_url"]
+
+        def _put_loop(body_obj: Any, *, rewindable: bool) -> Any:
+            nonlocal current_url
+            response = None
+            for _ in range(MAX_UPLOAD_REDIRECTS + 1):
+                if rewindable:
+                    body_obj.seek(0)
+                try:
+                    response = requests.put(
+                        current_url,
+                        headers=put_headers,
+                        data=body_obj,
+                        timeout=timeout,
+                        allow_redirects=False,
+                    )
+                except RequestException as exc:
+                    raise MagnificAPIError(
+                        f"Failed to upload file to Magnific pre-signed URL ({current_url}): {exc}",
+                        retryable=True,
+                        ambiguous_submit=False,
+                    ) from exc
+
+                status_code = int(getattr(response, "status_code", 0) or 0)
+                if status_code in {307, 308}:
+                    location = _header_ci(getattr(response, "headers", None), "Location")
+                    if not location:
+                        raise MagnificAPIError(
+                            f"Upload redirect response (HTTP {status_code}) missing Location header",
+                            status_code=status_code,
+                            retryable=False,
+                            ambiguous_submit=False,
+                        )
+                    next_url = urljoin(current_url, location)
+                    current_url = validate_https_url(
+                        next_url, field_name="upload_redirect_url"
+                    )
+                    continue
+                if status_code in {301, 302, 303}:
+                    raise MagnificAPIError(
+                        f"Magnific pre-signed upload PUT received unsupported HTTP {status_code} redirect",
+                        status_code=status_code,
+                        retryable=False,
+                        ambiguous_submit=False,
+                    )
+                return response
+
+            raise MagnificAPIError(
+                f"Too many redirects while uploading file to Magnific storage ({upload_info['upload_url']})",
+                retryable=False,
+                ambiguous_submit=False,
+            )
+
+        if size <= UPLOAD_STREAM_THRESHOLD_BYTES:
+            put_response = _put_loop(path.read_bytes(), rewindable=False)
+        else:
+            with path.open("rb") as fh:
+                put_response = _put_loop(fh, rewindable=True)
+
+        put_status = int(getattr(put_response, "status_code", 0) or 0)
+        if put_status >= 400:
+            raise format_api_error(put_response, context="Magnific file upload PUT")
+
+        return UploadedAsset(
+            file_id=upload_info["file_id"],
+            asset_url=upload_info["asset_url"],
+            content_type=content_type,
+            expires_in=upload_info["expires_in"],
+            asset_url_expires_in=upload_info["asset_url_expires_in"],
+        )
 
     def submit_task(
         self, submit_url: str, payload: dict[str, Any], *, timeout: float = SUBMIT_TIMEOUT

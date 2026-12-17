@@ -116,5 +116,221 @@
         }
       }
     }
+  },
+  "uploads_request_url": {
+    "call": {
+      "method": "POST",
+      "path": "/v1/ai/uploads/request-url"
+    },
+    "description": "Magnific Upload Files API: request short-lived pre-signed PUT URLs and 24-hour asset_url references (max 1 GiB per file; response has top-level files array with no data wrapper).",
+    "source": "https://docs.magnific.com/upload-files",
+    "verified_on": "2026-12-17",
+    "max_file_size_bytes": 1073741824,
+    "response_wrapper": "none",
+    "input_schema": {
+      "type": "object",
+      "required": [
+        "files"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 14,
+          "items": {
+            "type": "object",
+            "required": [
+              "content_type"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "content_type": {
+                "type": "string",
+                "enum": [
+                  "image/png",
+                  "image/jpeg",
+                  "image/webp",
+                  "video/mp4",
+                  "video/webm",
+                  "video/quicktime",
+                  "audio/mpeg",
+                  "audio/wav",
+                  "audio/mp4",
+                  "audio/webm",
+                  "audio/ogg"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "video_standard": {
+    "mode": "standard",
+    "call": {
+      "method": "POST",
+      "path": "/v1/ai/video-upscaler"
+    },
+    "poll": {
+      "method": "GET",
+      "path": "/v1/ai/video-upscaler/{task_id}"
+    },
+    "description": "Magnific Video Upscaler (Standard): video upscaling to 720p, 1K, 2K, or 4K with creativity, flavor, sharpening, smart grain, FPS boost, and H.264/ProRes delivery.",
+    "source": "https://docs.magnific.com/api-reference/video/video-upscaler/upscale-video",
+    "docs": "https://docs.magnific.com/api-reference/video/video-upscaler/overview",
+    "verified_on": "2026-12-17",
+    "input_schema": {
+      "type": "object",
+      "required": [
+        "video"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "Publicly accessible HTTPS URL pointing to the video (or asset_url from Upload Files API)."
+        },
+        "creativity": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "720p",
+            "1k",
+            "2k",
+            "4k"
+          ],
+          "default": "2k"
+        },
+        "fps_boost": {
+          "type": "boolean",
+          "default": false
+        },
+        "sharpen": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0
+        },
+        "smart_grain": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0
+        },
+        "flavor": {
+          "type": "string",
+          "enum": [
+            "vivid",
+            "natural"
+          ],
+          "default": "vivid"
+        },
+        "output_format": {
+          "type": "string",
+          "enum": [
+            "h264",
+            "prores_422_hq"
+          ],
+          "default": "h264"
+        },
+        "webhook_url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        }
+      }
+    }
+  },
+  "video_turbo": {
+    "mode": "turbo",
+    "call": {
+      "method": "POST",
+      "path": "/v1/ai/video-upscaler/turbo"
+    },
+    "poll": {
+      "method": "GET",
+      "path": "/v1/ai/video-upscaler/{task_id}"
+    },
+    "description": "Magnific Video Upscaler (Turbo): faster video upscaling to 720p, 1K, 2K, or 4K sharing the Standard schema and polling endpoint.",
+    "source": "https://docs.magnific.com/api-reference/video/video-upscaler/upscale-video-turbo",
+    "docs": "https://docs.magnific.com/api-reference/video/video-upscaler/overview",
+    "verified_on": "2026-12-17",
+    "input_schema": {
+      "type": "object",
+      "required": [
+        "video"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "Publicly accessible HTTPS URL pointing to the video (or asset_url from Upload Files API)."
+        },
+        "creativity": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "720p",
+            "1k",
+            "2k",
+            "4k"
+          ],
+          "default": "2k"
+        },
+        "fps_boost": {
+          "type": "boolean",
+          "default": false
+        },
+        "sharpen": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0
+        },
+        "smart_grain": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0
+        },
+        "flavor": {
+          "type": "string",
+          "enum": [
+            "vivid",
+            "natural"
+          ],
+          "default": "vivid"
+        },
+        "output_format": {
+          "type": "string",
+          "enum": [
+            "h264",
+            "prores_422_hq"
+          ],
+          "default": "h264"
+        },
+        "webhook_url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        }
+      }
+    }
   }
 }
