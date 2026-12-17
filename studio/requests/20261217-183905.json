@@ -1,0 +1,6 @@
+{
+  "id": "20261217-183905",
+  "created": 1797532745.92,
+  "status": "queued",
+  "prompt": "START OVA BARI final-version preflight in Cursor for the existing projects/ova-bari-final-polish workspace. Use the evidence fix from 78d9484. Preserve the existing timeline, audio and style. Do not create a new production. Run the offline studio evidence tests. Follow artifacts/ova-bari-g12-verdict/BRIEF.md and HANDOFF-showrunner-g0-g05.md. Verify actual author attestations, G0 and G0.5 approvals, source assets, shot 01 repair hold, and media-write permission. Stop and report missing evidence at the first blocked gate. Only after prerequisites and required human approvals are documented, run the existing offline finishing pipeline in order to a new review candidate. Never overwrite masters. Require independent Quality Inspector checks and separate showrunner G12 sign-off. No paid calls, external uploads, publication, merge or inferred approvals. Report run status, tests, blockers and any candidate path and checksum locally."
+}
