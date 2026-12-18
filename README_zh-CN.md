@@ -319,6 +319,7 @@ OpenMontage 会在提案阶段在 Remotion 和 HyperFrames 之间进行选择（
 | **动画解说 (Animated Explainer)** | 包含研究、旁白、视觉效果、音乐的 AI 生成解说 | 教育内容、教程、主题解析 |
 | **动画 (Animation)** | 动态图形、动态排版、动画序列 | 社交媒体、产品演示、抽象概念 |
 | **化身代言 (Avatar Spokesperson)** | 数字人驱动的演讲者视频 | 企业通讯、培训、公告 |
+| **角色动画 (Character Animation)** | 本地绑定的卡通角色、姿势库和脚本化角色表演，通过 SVG/GSAP 或 HyperFrames 渲染 | 解说吉祥物、卡通短片、可复用角色 |
 | **电影级 (Cinematic)** | 预告片、前导片、基于情绪的剪辑 | 品牌宣传片、前导预告、促销内容 |
 | **片段工厂 (Clip Factory)** | 从单一长素材中批量生成经过排名的短视频片段 | 将长内容重制为社交媒体短片 |
 | **纪录片蒙太奇 (Documentary Montage)** | 从通过 CLIP 索引的免费影像库和开放档案（Pexels、Archive.org、NASA、Wikimedia、Unsplash）中剪辑出的主题蒙太奇 | 视频随笔、情绪化短片、检索优先的空镜头剪辑、无付费视频生成 API 的真实素材视频 |
