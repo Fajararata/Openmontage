@@ -1,0 +1,150 @@
+"""Offline routing and contract checks for Meta Muse Video 2 on fal (no network)."""
+
+import json
+
+import pytest
+from jsonschema import Draft202012Validator, ValidationError
+
+from tools.video.muse_video_fal import MuseVideoFal
+from tools.video.video_selector import VideoSelector
+
+PREFIX = "meta/muse-video-2/"
+
+
+def test_public_schema_and_metadata():
+    tool = MuseVideoFal()
+    Draft202012Validator.check_schema(tool.input_schema)
+    assert tool.agent_skills and tool.retry_policy.max_retries == 0
+    assert tool.input_schema["properties"]["model"]["enum"] == ["muse-video-2"]
+    info = tool.get_info()
+    assert info["hosting_provider"] == "fal.ai"
+    assert info["model_catalog"]["muse-video-2"]["verified_on"] == "2026-12-17"
+    with pytest.raises(Exception):
+        tool.estimate_cost({"model": "muse-video-2", "prompt": "x"})
+
+
+def test_each_operation_routes_to_its_exact_endpoint():
+    tool = MuseVideoFal()
+    _, op, endpoint, payload = tool.build_request(
+        {"prompt": "A red apple rolls across a table", "duration": 30, "aspect_ratio": "9:16"}
+    )
+    assert op == "text_to_video"
+    assert endpoint == PREFIX + "text-to-video"
+    assert payload["duration"] == 30 and payload["aspect_ratio"] == "9:16"
+
+    _, op, endpoint, payload = tool.build_request(
+        {"prompt": "Slow push in", "image_url": "https://example.com/first.png"}
+    )
+    assert op == "image_to_video"
+    assert endpoint == PREFIX + "image-to-video"
+    assert payload["image_url"] == "https://example.com/first.png"
+
+    _, op, endpoint, payload = tool.build_request(
+        {
+            "operation": "reference_to_video",
+            "prompt": 'The man from @Image1 says "Just black, please." in the voice of @Audio1',
+            "reference_image_urls": ["https://example.com/ref.png"],
+            "reference_audio_urls": ["https://example.com/voice.mp3"],
+        }
+    )
+    assert endpoint == PREFIX + "reference-to-video"
+    assert payload["reference_audio_urls"] == ["https://example.com/voice.mp3"]
+
+    _, op, endpoint, payload = tool.build_request(
+        {
+            "operation": "video_to_video",
+            "prompt": "Turn @Video1 into a snowy winter night",
+            "video_urls": ["https://example.com/in.mp4"],
+        }
+    )
+    assert endpoint == PREFIX + "video-to-video"
+    assert payload["video_urls"] == ["https://example.com/in.mp4"]
+
+
+def test_local_first_frame_is_sent_as_data_uri(tmp_path):
+    image = tmp_path / "first.png"
+    image.write_bytes(b"frame")
+    _, op, _, payload = MuseVideoFal().build_request(
+        {"prompt": "x", "image_path": str(image)}
+    )
+    assert op == "image_to_video"
+    assert payload["image_url"].startswith("data:image/png;base64,")
+
+
+def test_contract_limits_are_enforced():
+    tool = MuseVideoFal()
+    with pytest.raises(ValidationError):
+        tool.build_request({"prompt": "x", "duration": 31})
+    with pytest.raises(ValidationError):
+        tool.build_request({"prompt": "x", "duration": 3})
+    with pytest.raises(ValidationError):
+        tool.build_request({"prompt": "x", "resolution": "1080p"})
+    with pytest.raises(ValidationError):
+        # video_to_video needs at least one source video.
+        tool.build_request({"operation": "video_to_video", "prompt": "x"})
+    with pytest.raises(ValueError):
+        # Source videos belong to video_to_video, never silently dropped.
+        tool.build_request(
+            {"operation": "text_to_video", "prompt": "x", "video_urls": ["https://example.com/v.mp4"]}
+        )
+    with pytest.raises(ValueError):
+        # reference_to_video takes reference_image_urls, not a first-frame image_url.
+        tool.build_request(
+            {
+                "operation": "reference_to_video",
+                "prompt": "x",
+                "image_url": "https://example.com/r.png",
+            }
+        )
+    with pytest.raises(ValueError):
+        tool.build_request({"model": "muse-video", "prompt": "x"})
+
+
+def test_execute_submits_polls_and_downloads(monkeypatch, tmp_path):
+    import tools.fal_media as fal_media
+
+    monkeypatch.setenv("FAL_KEY", "test")
+    calls = []
+
+    def fake_request(method, url, **kwargs):
+        calls.append((method, url, kwargs.get("json")))
+        if method == "POST":
+            return {
+                "request_id": "r1",
+                "status_url": "https://queue.fal.run/meta/muse-video-2/requests/r1/status",
+                "response_url": "https://queue.fal.run/meta/muse-video-2/requests/r1",
+            }
+        if url.endswith("/status"):
+            return {"status": "COMPLETED"}
+        return {"video": {"url": "https://v3.fal.media/out.mp4"}}
+
+    def fake_download(url, path):
+        path.write_bytes(b"mp4")
+        return str(path)
+
+    monkeypatch.setattr(fal_media, "request_json", fake_request)
+    monkeypatch.setattr(fal_media, "download", fake_download)
+    monkeypatch.setattr(fal_media, "poll", lambda fn, **kw: fn())
+    job_path = tmp_path / "job.json"
+    result = MuseVideoFal().execute(
+        {
+            "prompt": "x",
+            "duration": 8,
+            "output_path": str(tmp_path / "out.mp4"),
+            "job_path": str(job_path),
+        }
+    )
+    assert result.success, result.error
+    assert calls[0][1] == "https://queue.fal.run/meta/muse-video-2/text-to-video"
+    assert calls[0][2] == {"prompt": "x", "duration": 8}
+    assert result.cost_usd is None and result.data["cost_status"] == "unquoted"
+    assert json.loads(job_path.read_text())["tool"] == "muse_video_fal"
+
+
+def test_exact_model_routes_through_video_selector(monkeypatch):
+    monkeypatch.setenv("FAL_KEY", "test")
+    selector = VideoSelector()
+    candidates = selector._filter_candidates(
+        {"model": "muse-video-2", "prompt": "x"}, selector._providers()
+    )
+    assert [t.name for t in candidates] == ["muse_video_fal"]

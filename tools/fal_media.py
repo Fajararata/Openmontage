@@ -219,6 +219,7 @@ class FalMedia(BaseTool):
             "reference_video_urls",
             "reference_audio_urls",
             "target_audio_url",
+            "video_urls",
         ):
             if (
                 inputs.get(key)
