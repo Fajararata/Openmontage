@@ -255,3 +255,23 @@ def test_text_box_ignores_encoding_specks(tmp_path):
     a, b = tmp_path / "a.png", tmp_path / "b.png"
     clean.save(a); text.save(b)
     assert text_box(a, b) == (150, 255, 926, 396)
+
+
+def test_caption_never_lands_on_captions_already_in_the_footage(measure):
+    """Real case: avoiding a face pushed the caption onto the vlog's own burned-in captions."""
+    from tools.video.caption_layout import check_box
+    c = vertical_contract(caption_margin_v=570)
+    c.avoid_bands = ((1390, 1442),)
+    placed, _ = layout_cues([Cue(0, 1, "minha mulher.")], c, measure, faces={0: [(250, 480, 830, 1400)]})
+    p = placed[0]
+    assert not p.violations
+    assert p.box[3] <= 1390 or p.box[1] >= 1442
+    assert "caption_in_avoid_band" in check_box(c, (200, 1380, 860, 1450))
+    assert "caption_in_avoid_band" not in check_box(c, (200, 1444, 860, 1520))
+
+
+def test_band_alone_moves_the_caption(measure):
+    c = vertical_contract()
+    c.avoid_bands = ((1390, 1442),)
+    p = layout_cues([Cue(0, 1, "oi")], c, measure)[0][0]
+    assert not p.violations and (p.box[3] <= 1390 or p.box[1] >= 1442)
