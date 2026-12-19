@@ -10,3 +10,6 @@
 | 2026-12-17T16:02:00Z | ova-bari-video-finishing | studio-director | Stack +/executing-plans: orchestrator agent landed (plan boxes stale); swarm/video-edit/finishing-orchestrator denied; G0/G0.5 BLOCKED; ROUTING-studio-director.md; next=author G0+G0.5 |
 | 2026-12-17T16:10:00Z | ova-bari-video-finishing | studio-director | Author: all production agents +/using-superpowers; full mesh DENIED; G0/G0.5 BLOCKED; only showrunner intake + optional s01 plate painter; ROUTING updated; next=author G0+G0.5 |
 | 2026-12-17T16:27:32Z | ova-bari-video-finishing | video-finishing-orchestrator | Stalled HOLD: INTAKE/CLASSIFY/ROUTE only; author `/video-finishing /video-finishing-orchestrator`; G0/G0.5 BLOCKED; no multi-step finish; QI FORBIDDEN; next=author G0+G0.5 |
+| 2026-12-19T23:49:25Z | ova-bari-video-finishing | showrunner | Author returned empty G0/G0.5 template; G0/G0.5 remain BLOCKED; TREATMENT not inferred; finishing held; next=filled author fields |
+| 2026-12-19T23:50:50Z | ova-bari-video-finishing | showrunner | Author: “confirm”; G0/G0.5 remain BLOCKED; TREATMENT not inferred; finishing held; next=paste filled G0 + signed G0.5 |
+| 2026-12-19T23:52:24Z | ova-bari-video-finishing | showrunner | Author: “confirm” again; G0/G0.5 remain BLOCKED; TREATMENT not inferred; finishing held; next=paste filled G0 + signed G0.5 |
