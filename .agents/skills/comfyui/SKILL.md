@@ -31,6 +31,12 @@ Use this skill before calling `comfyui_image`, `comfyui_video`, or `comfyui_musi
   `output_node`; CFG/steps/checkpoint-node mismatches are rejected and the H3
   prompt node is rewritten to the official inspectable format. See the
   `minimax-h3` skill for prompt structure and licensing limits.
+- Optional hosted steps on `minimax_h3_local`: `h3_context_ir: true` rewrites
+  an unstructured prompt with MiniMax H3-Context-IR before compiling and
+  `h3_regenerate_2k: true` upscales the finished local clip through
+  H3-Regenerate-2K (saved beside it as `<stem>_2k.mp4`). Both require
+  `MINIMAX_API_KEY`; without it no hosted call is made and the local clip and
+  local prompt compiler are kept.
 
 ## Choosing a Workflow
 

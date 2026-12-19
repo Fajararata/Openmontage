@@ -64,11 +64,41 @@ non_diegetic_music: ... (1-3 sentences; N/A when there is no score)
 - I2VA/FL2VA/L2VA prepend the guide's reference-picture alignment instruction
   as the first line, before `integrated_multimodal_description`. `ref2va`
   references use `<Picture 1>`, `<Video 1>`, `<Audio 1>` labels instead.
+- Ref2VA with references takes the six-section format
+  (`subject_definitions`, `summary`, `retention_analysis`,
+  `detailed_description`, `overall_soundscape`, `non_diegetic_music`), where
+  every cited `<Picture n>`/`<Video n>`/`<Audio n>` has its role
+  (`first_frame`, `last_frame`, `reference_image`, `reference_video`,
+  `reference_audio`) defined in `subject_definitions`. `references_for_refs`
+  assigns the role implied by mode (`i2v`, `l2v`, `flf2v`, `r2v`).
 
 `minimax_h3_prompt` (`mode: build`) turns an idea, an OpenMontage script
 artifact (`sections[]`) or a `scene_plan` (+ script) into this format; it also
-converts legacy `[0s-1s]` outlines into `[Shot N]` blocks. `comfyui_video`
-calls the same builder automatically for `minimax_h3_local`.
+converts legacy `[0s-1s]` outlines into `[Shot N]` blocks and, with
+`references` + `alignment_mode: ref2va`, builds/validates the six-section
+Ref2VA format. `comfyui_video` calls the same builder automatically for
+`minimax_h3_local`.
+
+## Hosted Context-IR and Regenerate-2K (optional, API key only)
+
+`tools/video/minimax_h3_prompt.py` also exposes the official hosted helpers
+for reuse by any queue:
+
+- `context_ir(prompt, duration=..., ratio=..., references=...)` —
+  `POST /v2/h3_context_ir` then `GET /v2/query/video_generation/{task_id}`.
+- `regenerate_2k(video_bytes, prompt)` — `POST /v2/video_regeneration` with
+  `resolution: "2K"` and the local clip as `base_video` data URL.
+- `prepare_h3_prompt(...)` — validates an already official prompt, uses
+  Context-IR for an unstructured idea when `MINIMAX_API_KEY` is set, and falls
+  back to the deterministic local compiler on failure or without a key.
+- `context_ir_payload` / `regenerate_2k_payload` build the request bodies.
+
+No hosted helper calls the API without `MINIMAX_API_KEY` (`MINIMAX_API_BASE`
+defaults to `https://api.minimax.io`). In `comfyui_video` (`minimax_h3_local`)
+they are opt-in: `h3_context_ir: true` rewrites an unstructured prompt before
+local compilation; `h3_regenerate_2k: true` upscales the finished local clip
+to `<stem>_2k.mp4`. Without a key the tool makes no hosted call and returns a
+warning, keeping the local prompt/clip.
 
 ## Local H3 settings (ComfyUI)
 

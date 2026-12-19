@@ -17,8 +17,12 @@ dialogue outside ``<d>[Language] ...</d>`` with a speaker ID).
 
 from __future__ import annotations
 
+import base64
+import logging
 import math
+import os
 import re
+import time
 from typing import Any
 
 from tools.base_tool import (
@@ -37,6 +41,15 @@ CORE_FIELDS = (
     "overall_soundscape",
     "non_diegetic_music",
 )
+REF_FIELDS = (
+    "subject_definitions",
+    "summary",
+    "retention_analysis",
+    "detailed_description",
+    "overall_soundscape",
+    "non_diegetic_music",
+)
+MINIMAX_API_BASE_DEFAULT = "https://api.minimax.io"
 DEFAULT_STYLE = "Live-action, cinematic"
 DEFAULT_SOUNDSCAPE = (
     "Quiet natural ambience matches the scene, with subtle physical action "
@@ -55,6 +68,7 @@ _SHOT_RE = re.compile(r"\[Shot (\d+)\]")
 _CUT_RE = re.compile(r"At\s+(\d{2}):(\d{2})\.(\d{3}),\s*(.*)", re.S)
 _SPEAKER_ID_RE = re.compile(r"\(S\d+(?:,S\d+)*\)")
 _DIALOGUE_RE = re.compile(r"<d>(.*?)</d>", re.S)
+_REF_TAG_RE = re.compile(r"<(?:Picture|Video|Audio) \d+>")
 _TIMECODE_LINE_RE = re.compile(
     r"^\[\s*(\d+(?:\.\d+)?)\s*s?\s*[-\u2013\u2014]\s*(\d+(?:\.\d+)?)\s*s?\s*\]\s*(.*)$"
 )
@@ -70,6 +84,9 @@ class H3PromptError(ValueError):
     def __init__(self, errors: list[str] | str) -> None:
         self.errors = errors if isinstance(errors, list) else [str(errors)]
         super().__init__("; ".join(self.errors))
+
+
+log = logging.getLogger(__name__)
 
 
 def format_cut_time(seconds: float) -> str:
@@ -94,10 +111,20 @@ def _ensure_sentence(text: str) -> str:
     return text if text[-1] in ".!?" else text + "."
 
 
-def _has_all_core_fields(text: str) -> bool:
+def has_core_fields(text: str) -> bool:
     return all(
-        re.search(rf"(?m)^\s*{name}:\s*", text) is not None for name in CORE_FIELDS
+        re.search(rf"(?m)^\s*{name}:\s*", text or "") is not None for name in CORE_FIELDS
     )
+
+
+def has_ref_fields(text: str) -> bool:
+    return all(
+        re.search(rf"(?m)^\s*{name}:\s*", text or "") is not None for name in REF_FIELDS
+    )
+
+
+def is_official_prompt(text: str) -> bool:
+    return has_core_fields(text) or has_ref_fields(text)
 
 
 def _alignment_instruction(mode: str, duration: float | None, shot_count: int) -> str:
@@ -128,48 +155,10 @@ def _alignment_instruction(mode: str, duration: float | None, shot_count: int) -
     return ""
 
 
-def validate_h3_prompt(text: str, duration: float | None = None) -> list[str]:
-    """Return the list of H3-Base prompt-format errors (empty means valid)."""
+def _validate_description(
+    desc: str, duration: float | None, field: str = "integrated_multimodal_description"
+) -> list[str]:
     errors: list[str] = []
-    if not isinstance(text, str) or not text.strip():
-        return ["prompt is empty"]
-    text = text.strip()
-
-    if _NEGATIVE_PROMPT_RE.search(text):
-        errors.append(
-            "negative prompt lists are not part of the H3 prompt format; "
-            "describe the scene, sound and music positively instead"
-        )
-
-    matches: dict[str, re.Match[str]] = {}
-    for name in CORE_FIELDS:
-        match = re.search(rf"(?m)^\s*{name}:\s*", text)
-        if match is None:
-            errors.append(f"missing required field '{name}:'")
-        else:
-            matches[name] = match
-    if len(matches) < len(CORE_FIELDS):
-        return errors
-
-    ordered = [matches[name] for name in CORE_FIELDS]
-    if not (ordered[0].start() < ordered[1].start() < ordered[2].start()):
-        errors.append(
-            "fields must appear in order: integrated_multimodal_description, "
-            "overall_soundscape, non_diegetic_music"
-        )
-        return errors
-
-    preamble = text[: ordered[0].start()].strip()
-    if preamble and not any(preamble.startswith(p) for p in _PREAMBLE_PREFIXES):
-        errors.append(
-            "unexpected text before integrated_multimodal_description; only the "
-            "I2VA/FL2VA/L2VA reference-picture alignment instruction may precede it"
-        )
-
-    desc = text[ordered[0].end() : ordered[1].start()].strip()
-    soundscape = text[ordered[1].end() : ordered[2].start()].strip()
-    music = text[ordered[2].end() :].strip()
-
     if _TIME_RANGE_RE.search(desc):
         errors.append(
             "viral [0s-2s] timecode blocks are not supported by H3-Base; use "
@@ -179,9 +168,7 @@ def validate_h3_prompt(text: str, duration: float | None = None) -> list[str]:
 
     markers = list(_SHOT_RE.finditer(desc))
     if not markers:
-        errors.append(
-            "integrated_multimodal_description must start a shot block with [Shot 1]"
-        )
+        errors.append(f"{field} must start a shot block with [Shot 1]")
     else:
         if markers[0].group(1) != "1":
             errors.append("the first shot block must be [Shot 1]")
@@ -228,35 +215,130 @@ def validate_h3_prompt(text: str, duration: float | None = None) -> list[str]:
                         )
                     previous_cut = cut
             errors.extend(_validate_dialogue(body))
+    return errors
 
+
+def _validate_soundscape(soundscape: str) -> list[str]:
     if not soundscape:
-        errors.append("overall_soundscape must not be empty")
-    elif soundscape != "N/A":
-        if "<d>" in soundscape:
-            errors.append(
-                "dialogue belongs in integrated_multimodal_description, not "
-                "overall_soundscape"
-            )
-        sentences = _sentence_count(soundscape)
-        if not 1 <= sentences <= 4:
-            errors.append(
-                f"overall_soundscape must be 1-4 sentences (got {sentences})"
-            )
+        return ["overall_soundscape must not be empty"]
+    if soundscape == "N/A":
+        return []
+    errors: list[str] = []
+    if "<d>" in soundscape:
+        errors.append(
+            "dialogue belongs in integrated_multimodal_description, not "
+            "overall_soundscape"
+        )
+    sentences = _sentence_count(soundscape)
+    if not 1 <= sentences <= 4:
+        errors.append(f"overall_soundscape must be 1-4 sentences (got {sentences})")
+    return errors
 
+
+def _validate_music(music: str) -> list[str]:
     if not music:
-        errors.append("non_diegetic_music must not be empty; use N/A for no music")
-    elif music != "N/A":
-        if "<d>" in music:
-            errors.append(
-                "singing or dialogue belongs in integrated_multimodal_description, "
-                "not non_diegetic_music"
-            )
-        sentences = _sentence_count(music)
-        if not 1 <= sentences <= 3:
-            errors.append(
-                f"non_diegetic_music must be 1-3 sentences or N/A (got {sentences})"
-            )
+        return ["non_diegetic_music must not be empty; use N/A for no music"]
+    if music == "N/A":
+        return []
+    errors: list[str] = []
+    if "<d>" in music:
+        errors.append(
+            "singing or dialogue belongs in integrated_multimodal_description, "
+            "not non_diegetic_music"
+        )
+    sentences = _sentence_count(music)
+    if not 1 <= sentences <= 3:
+        errors.append(
+            f"non_diegetic_music must be 1-3 sentences or N/A (got {sentences})"
+        )
+    return errors
 
+
+def _validate_reference_roles(text: str, subject_definitions: str) -> list[str]:
+    """Every <Picture/Video/Audio n> cited must have its role in subject_definitions."""
+    errors: list[str] = []
+    defined = set(
+        re.findall(r"^\s*(<(?:Picture|Video|Audio) \d+>)", subject_definitions, re.M)
+    )
+    for tag in sorted(set(_REF_TAG_RE.findall(text))):
+        if tag not in defined:
+            errors.append(
+                f"reference {tag} has no definition with its role in subject_definitions"
+            )
+    if not defined:
+        errors.append(
+            "subject_definitions must define at least one <Picture/Video/Audio n> reference"
+        )
+    return errors
+
+
+def validate_h3_prompt(text: str, duration: float | None = None) -> list[str]:
+    """Return the list of H3-Base prompt-format errors (empty means valid)."""
+    errors: list[str] = []
+    if not isinstance(text, str) or not text.strip():
+        return ["prompt is empty"]
+    text = text.strip()
+
+    if _NEGATIVE_PROMPT_RE.search(text):
+        errors.append(
+            "negative prompt lists are not part of the H3 prompt format; "
+            "describe the scene, sound and music positively instead"
+        )
+
+    if has_ref_fields(text):
+        ordered = [re.search(rf"(?m)^\s*{name}:\s*", text) for name in REF_FIELDS]
+        starts = [m.start() for m in ordered]
+        if starts != sorted(starts):
+            errors.append("ref2va fields must appear in order: " + ", ".join(REF_FIELDS))
+            return errors
+        spans = [
+            (ordered[i].end(), ordered[i + 1].start())
+            for i in range(len(REF_FIELDS) - 1)
+        ]
+        spans.append((ordered[-1].end(), len(text)))
+        sections = [text[a:b].strip() for a, b in spans]
+        if not sections[0]:
+            errors.append("subject_definitions must not be empty")
+        if not sections[1]:
+            errors.append("summary must not be empty")
+        errors.extend(_validate_reference_roles(text, sections[0]))
+        errors.extend(_validate_description(sections[3], duration, "detailed_description"))
+        errors.extend(_validate_soundscape(sections[4]))
+        errors.extend(_validate_music(sections[5]))
+        return errors
+
+    matches: dict[str, re.Match[str]] = {}
+    for name in CORE_FIELDS:
+        match = re.search(rf"(?m)^\s*{name}:\s*", text)
+        if match is None:
+            errors.append(f"missing required field '{name}:'")
+        else:
+            matches[name] = match
+    if len(matches) < len(CORE_FIELDS):
+        return errors
+
+    ordered = [matches[name] for name in CORE_FIELDS]
+    if not (ordered[0].start() < ordered[1].start() < ordered[2].start()):
+        errors.append(
+            "fields must appear in order: integrated_multimodal_description, "
+            "overall_soundscape, non_diegetic_music"
+        )
+        return errors
+
+    preamble = text[: ordered[0].start()].strip()
+    if preamble and not any(preamble.startswith(p) for p in _PREAMBLE_PREFIXES):
+        errors.append(
+            "unexpected text before integrated_multimodal_description; only the "
+            "I2VA/FL2VA/L2VA reference-picture alignment instruction may precede it"
+        )
+
+    desc = text[ordered[0].end() : ordered[1].start()].strip()
+    soundscape = text[ordered[1].end() : ordered[2].start()].strip()
+    music = text[ordered[2].end() :].strip()
+
+    errors.extend(_validate_description(desc, duration))
+    errors.extend(_validate_soundscape(soundscape))
+    errors.extend(_validate_music(music))
     return errors
 
 
@@ -642,6 +724,82 @@ def _render_shots(
     return " ".join(blocks)
 
 
+def _role_text(role: str | None, kind: str) -> str:
+    role = (role or "").strip()
+    if role in ("first_frame", "first frame"):
+        return "first frame"
+    if role in ("last_frame", "last frame"):
+        return "last frame"
+    if role in ("reference_image", "identity and appearance reference"):
+        return "identity and appearance reference"
+    if role in ("reference_video", "reference video"):
+        return "reference video"
+    if role in ("reference_audio", "reference audio"):
+        return "reference audio"
+    if role:
+        return role
+    return (
+        "identity and appearance reference"
+        if kind == "picture"
+        else f"{kind} continuity reference"
+    )
+
+
+def _ref_definitions(
+    references: list[dict[str, Any]] | None,
+) -> tuple[list[str], list[str]]:
+    """Build the subject_definitions and retention_analysis lines for references."""
+    definitions: list[str] = []
+    retention: list[str] = []
+    counters = {"picture": 0, "video": 0, "audio": 0}
+    labels = {"picture": "Picture", "video": "Video", "audio": "Audio"}
+    for ref in references or []:
+        kind = str(ref.get("kind") or "picture").lower()
+        if kind in ("image", "img"):
+            kind = "picture"
+        if kind not in counters:
+            kind = "picture"
+        counters[kind] += 1
+        tag = f"<{labels[kind]} {counters[kind]}>"
+        role = _role_text(ref.get("role"), kind)
+        definitions.append(f"{tag} is the {role} for the target video.")
+        marker = (
+            "fully_preserved"
+            if role in ("identity and appearance reference", "first frame")
+            else "partially_preserved"
+        )
+        retention.append(
+            f"{tag} ({role}): {marker} - preserve its supplied identity, framing and continuity."
+        )
+    return definitions, retention
+
+
+def references_for_refs(
+    mode: str,
+    refs: list[dict[str, Any]] | None,
+    images: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Attach the reference role implied by the video mode to each ref."""
+    out: list[dict[str, Any]] = []
+    for index, ref in enumerate(refs or [], 1):
+        kind = str(ref.get("kind") or "picture").lower()
+        if kind == "image":
+            kind = "picture"
+        if mode == "i2v":
+            role = "first_frame"
+        elif mode == "l2v":
+            role = "last_frame"
+        elif mode == "flf2v":
+            role = "first_frame" if index == 1 else "last_frame"
+        else:
+            role = str(ref.get("role") or "reference_image")
+        item = {**ref, "kind": kind, "role": role, "index": index}
+        if images and index <= len(images) and images[index - 1]:
+            item.setdefault("url", images[index - 1])
+        out.append(item)
+    return out
+
+
 def build_h3_prompt(
     source: str | dict[str, Any] | None = None,
     *,
@@ -656,13 +814,17 @@ def build_h3_prompt(
     duration: float | None = None,
     silent: bool = False,
     alignment_mode: str = "t2va",
+    references: list[dict[str, Any]] | None = None,
 ) -> str:
     """Build (or normalize and validate) an official MiniMax H3 base prompt.
 
     Accepts an idea string, an OpenMontage script artifact, a scene plan
     (optionally paired with a script), a list of shot dicts, or an already
     formatted official prompt (which is validated and returned in place,
-    with the alignment instruction added if the mode needs one).
+    with the alignment instruction added if the mode needs one). For
+    ``alignment_mode="ref2va"``, passing ``references`` switches to the
+    six-section Ref2VA format with per-reference roles; without it the
+    legacy three-field shape is kept for backward compatibility.
     """
     if alignment_mode not in ALIGNMENT_MODES:
         raise H3PromptError(
@@ -679,7 +841,7 @@ def build_h3_prompt(
             scene_plan = source
         elif "shots" in source:
             shots = source["shots"]
-        elif _has_all_core_fields(str(source.get("prompt") or "")):
+        elif has_core_fields(str(source.get("prompt") or "")):
             source = str(source["prompt"])
         else:
             raise H3PromptError(
@@ -687,7 +849,7 @@ def build_h3_prompt(
                 "a scene plan ('scenes'), or a dict with 'shots'"
             )
 
-    if isinstance(source, str) and _has_all_core_fields(source):
+    if isinstance(source, str) and is_official_prompt(source):
         errors = validate_h3_prompt(source, duration=duration)
         if errors:
             raise H3PromptError(errors)
@@ -738,22 +900,309 @@ def build_h3_prompt(
             else DEFAULT_MUSIC
         )
 
-    prompt = (
-        f"integrated_multimodal_description: {description}\n\n"
-        f"overall_soundscape: {soundscape_text}\n\n"
-        f"non_diegetic_music: {music_text}"
-    )
-
-    if alignment_mode in {"i2va", "fl2va", "l2va"}:
-        instruction = _alignment_instruction(
-            alignment_mode, duration, len(shot_list)
+    if alignment_mode == "ref2va" and references is not None:
+        definitions, retention = _ref_definitions(references)
+        for tag in sorted(set(_REF_TAG_RE.findall(description))):
+            if not any(line.startswith(tag) for line in definitions):
+                definitions.append(
+                    f"{tag} is an identity and appearance reference for the target video."
+                )
+                retention.append(
+                    f"{tag} (identity and appearance reference): fully_preserved - preserve it."
+                )
+        prompt = (
+            "subject_definitions:\n"
+            + "\n".join(definitions or ["None supplied."])
+            + "\n\nsummary:\n[reference generation] The target video uses the "
+              "supplied references for subject, scene, motion and sound continuity."
+            + "\n\nretention_analysis:\n"
+            + "\n".join(retention or ["Keep every referenced identity consistent."])
+            + "\n\ndetailed_description:\n"
+            + description
+            + "\n\noverall_soundscape: "
+            + soundscape_text
+            + "\n\nnon_diegetic_music: "
+            + music_text
         )
-        prompt = f"{instruction}\n\n{prompt}"
+    else:
+        prompt = (
+            f"integrated_multimodal_description: {description}\n\n"
+            f"overall_soundscape: {soundscape_text}\n\n"
+            f"non_diegetic_music: {music_text}"
+        )
+        if alignment_mode in {"i2va", "fl2va", "l2va"}:
+            instruction = _alignment_instruction(
+                alignment_mode, duration, len(shot_list)
+            )
+            prompt = f"{instruction}\n\n{prompt}"
 
     errors = validate_h3_prompt(prompt, duration=duration)
     if errors:
         raise H3PromptError(errors)
     return prompt
+
+
+# ── Hosted H3-Context-IR / H3-Regenerate-2K (only with MINIMAX_API_KEY) ──────────
+
+def minimax_api_base() -> str:
+    return (os.getenv("MINIMAX_API_BASE") or MINIMAX_API_BASE_DEFAULT).rstrip("/")
+
+
+def minimax_api_key() -> str:
+    return (os.getenv("MINIMAX_API_KEY") or "").strip()
+
+
+def context_ir_payload(
+    prompt: str,
+    *,
+    duration: float | None = None,
+    ratio: str = "adaptive",
+    references: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    content: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
+    for ref in references or []:
+        url = str(ref.get("url") or "").strip()
+        if not url:
+            continue
+        kind = str(ref.get("kind") or "picture").lower()
+        role = str(ref.get("role") or "")
+        if kind in ("picture", "image"):
+            entry: dict[str, Any] = {"type": "image_url", "image_url": {"url": url}}
+            role = role or "reference_image"
+        elif kind == "video":
+            entry = {"type": "video_url", "video_url": {"url": url}}
+            role = role or "reference_video"
+        elif kind == "audio":
+            entry = {"type": "audio_url", "audio_url": {"url": url}}
+            role = role or "reference_audio"
+        else:
+            continue
+        entry["role"] = (
+            role
+            if role in (
+                "first_frame",
+                "last_frame",
+                "reference_image",
+                "reference_video",
+                "reference_audio",
+            )
+            else ("reference_image" if kind in ("picture", "image") else f"reference_{kind}")
+        )
+        content.append(entry)
+    payload: dict[str, Any] = {"model": "MiniMax-H3", "content": content}
+    if duration is not None:
+        payload["duration"] = float(duration)
+    if ratio:
+        payload["ratio"] = ratio
+    return payload
+
+
+def regenerate_2k_payload(
+    prompt: str, video_bytes: bytes, content_type: str = "video/mp4"
+) -> dict[str, Any]:
+    data_url = f"data:{content_type};base64," + base64.b64encode(video_bytes).decode(
+        "ascii"
+    )
+    return {
+        "model": "MiniMax-H3",
+        "content": [
+            {"type": "text", "text": prompt},
+            {"type": "video_url", "video_url": {"url": data_url}, "role": "base_video"},
+        ],
+        "resolution": "2K",
+    }
+
+
+def _minimax_call(
+    method: str,
+    path: str,
+    payload: dict[str, Any] | None = None,
+    timeout_s: float = 30.0,
+) -> dict[str, Any]:
+    key = minimax_api_key()
+    if not key:
+        raise H3PromptError("MINIMAX_API_KEY no configurada: no se llama a la API alojada")
+    import requests
+
+    response = requests.request(
+        method,
+        f"{minimax_api_base()}{path}",
+        json=payload,
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        timeout=timeout_s,
+    )
+    response.raise_for_status()
+    return response.json()
+
+
+def _poll_task(
+    task_id: str,
+    *,
+    want: str,
+    poll_timeout_s: float,
+    poll_interval_s: float,
+) -> dict[str, Any]:
+    deadline = time.monotonic() + poll_timeout_s
+    while True:
+        body = _minimax_call("GET", f"/v2/query/video_generation/{task_id}")
+        task = body.get("task") or {}
+        status = str(task.get("status") or "").lower()
+        content = task.get("content") or {}
+        if isinstance(content, dict) and content.get(want):
+            return task
+        if status in {"fail", "failed", "error", "cancelled", "canceled"}:
+            raise H3PromptError(
+                f"MiniMax task {task_id} en {status}: {task.get('error') or ''}".strip()
+            )
+        if time.monotonic() >= deadline:
+            raise H3PromptError(f"MiniMax task {task_id} agotó {poll_timeout_s:g}s")
+        time.sleep(poll_interval_s)
+
+
+def context_ir(
+    prompt: str,
+    *,
+    duration: float | None = None,
+    ratio: str = "adaptive",
+    references: list[dict[str, Any]] | None = None,
+    poll_timeout_s: float = 120.0,
+    poll_interval_s: float = 2.0,
+) -> dict[str, Any]:
+    """Official H3-Context-IR call; returns {prompt, task_id, status}."""
+    created = _minimax_call(
+        "POST",
+        "/v2/h3_context_ir",
+        context_ir_payload(
+            prompt, duration=duration, ratio=ratio, references=references
+        ),
+    )
+    task_id = str(created.get("task_id") or "")
+    if not task_id:
+        raise H3PromptError("H3-Context-IR no devolvió task_id")
+    task = _poll_task(
+        task_id,
+        want="prompt",
+        poll_timeout_s=poll_timeout_s,
+        poll_interval_s=poll_interval_s,
+    )
+    return {
+        "prompt": str((task.get("content") or {})["prompt"]),
+        "task_id": task_id,
+        "status": str(task.get("status") or ""),
+    }
+
+
+def regenerate_2k(
+    video_bytes: bytes,
+    prompt: str,
+    *,
+    content_type: str = "video/mp4",
+    poll_timeout_s: float = 300.0,
+    poll_interval_s: float = 5.0,
+) -> dict[str, Any]:
+    """Official H3-Regenerate-2K call: local 768p clip + prompt -> 2K {url, task_id, status}."""
+    created = _minimax_call(
+        "POST",
+        "/v2/video_regeneration",
+        regenerate_2k_payload(prompt, video_bytes, content_type),
+    )
+    task_id = str(created.get("task_id") or "")
+    if not task_id:
+        raise H3PromptError("H3-Regenerate-2K no devolvió task_id")
+    task = _poll_task(
+        task_id,
+        want="url",
+        poll_timeout_s=poll_timeout_s,
+        poll_interval_s=poll_interval_s,
+    )
+    return {
+        "url": str((task.get("content") or {})["url"]),
+        "task_id": task_id,
+        "status": str(task.get("status") or ""),
+    }
+
+
+def prepare_h3_prompt(
+    prompt: str,
+    *,
+    mode: str = "t2v",
+    duration_s: float | None = None,
+    references: list[dict[str, Any]] | None = None,
+    script: dict[str, Any] | None = None,
+    scene_plan: dict[str, Any] | None = None,
+    shots: list[dict[str, Any]] | None = None,
+    soundscape: str | None = None,
+    music: str | None = None,
+    style: str | None = DEFAULT_STYLE,
+    language: str = "English",
+    silent: bool = False,
+    ratio: str = "adaptive",
+    hosted: bool | None = None,
+) -> dict[str, Any]:
+    """Compile one H3 job prompt: official prompt kept, hosted Context-IR when
+    MINIMAX_API_KEY is set (falling back to the deterministic local compiler),
+    otherwise the local compiler only."""
+    alignment_mode = {"t2v": "t2va", "i2v": "i2va", "flf2v": "fl2va", "l2v": "l2va", "r2v": "ref2va"}.get(
+        mode, "t2va"
+    )
+    source = str(prompt or "").strip()
+    if is_official_prompt(source):
+        text = build_h3_prompt(
+            source, duration=duration_s, alignment_mode=alignment_mode, references=references
+        )
+        return {
+            "prompt": text,
+            "source": "provided",
+            "warnings": h3_prompt_warnings(text, duration=duration_s),
+        }
+    key_present = bool(minimax_api_key())
+    use_hosted = key_present and (hosted is None or bool(hosted))
+    structured = any((script, scene_plan, shots))
+    context_ir_error: str | None = None
+    if hosted and not key_present and not structured and source:
+        context_ir_error = "MINIMAX_API_KEY no configurada: Context-IR omitido"
+    if use_hosted and not structured and source:
+        try:
+            result = context_ir(
+                source, duration=duration_s, ratio=ratio, references=references
+            )
+            text = build_h3_prompt(
+                result["prompt"],
+                duration=duration_s,
+                alignment_mode=alignment_mode,
+                references=references,
+            )
+            return {
+                "prompt": text,
+                "source": "context_ir",
+                "task_id": result.get("task_id"),
+                "warnings": h3_prompt_warnings(text, duration=duration_s),
+            }
+        except Exception as exc:  # noqa: BLE001 — hosted API never sinks a local job
+            context_ir_error = str(exc)[:200]
+            log.warning("[h3_prompt] Context-IR falló, se compila en local: %s", exc)
+    text = build_h3_prompt(
+        None if structured else source,
+        script=script,
+        scene_plan=scene_plan,
+        shots=shots,
+        soundscape=soundscape,
+        music=music,
+        style=style,
+        language=language,
+        duration=duration_s,
+        silent=silent,
+        alignment_mode=alignment_mode,
+        references=references,
+    )
+    out: dict[str, Any] = {
+        "prompt": text,
+        "source": "local",
+        "warnings": h3_prompt_warnings(text, duration=duration_s),
+    }
+    if context_ir_error:
+        out["context_ir_error"] = context_ir_error
+    return out
 
 
 class MiniMaxH3Prompt(BaseTool):
@@ -821,6 +1270,16 @@ class MiniMaxH3Prompt(BaseTool):
                 "enum": list(ALIGNMENT_MODES),
                 "default": "t2va",
             },
+            "references": {
+                "type": "array",
+                "items": {"type": "object"},
+                "description": (
+                    "References with kind (picture/video/audio), role "
+                    "(first_frame/last_frame/reference_image/reference_video/"
+                    "reference_audio) and optional url; with alignment_mode "
+                    "ref2va builds the six-section Ref2VA prompt"
+                ),
+            },
         },
     }
 
@@ -830,7 +1289,8 @@ class MiniMaxH3Prompt(BaseTool):
     idempotency_key_fields = ["prompt", "idea", "script", "scene_plan", "shots"]
     side_effects = []
     user_visible_verification = [
-        "Read the returned prompt: three fields, [Shot 1] untimed, dialogue in <d> with speaker IDs"
+        "Read the returned prompt: three fields or six Ref2VA sections, [Shot 1] untimed, "
+        "dialogue in <d> with speaker IDs"
     ]
 
     def execute(self, inputs: dict[str, Any]) -> ToolResult:
@@ -868,6 +1328,7 @@ class MiniMaxH3Prompt(BaseTool):
                 duration=duration,
                 silent=bool(inputs.get("silent", False)),
                 alignment_mode=inputs.get("alignment_mode", "t2va"),
+                references=inputs.get("references"),
             )
         except H3PromptError as exc:
             return ToolResult(

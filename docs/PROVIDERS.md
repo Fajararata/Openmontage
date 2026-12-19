@@ -1443,7 +1443,10 @@ workflow needed), and still accepts `workflow_json`/`workflow_path` plus
   has no timestamp; later shots use `At MM:SS.mmm, the camera cuts to`.
   Dialogue is `<d>[Language] text</d>` with `(S1)`-style speaker IDs outside
   the block. No negative-prompt lists; the viral `[0s-2s]` timecode template
-  only works behind the hosted Context-IR preprocessor.
+  only works behind the hosted Context-IR preprocessor. Ref2VA with references
+  uses the six-section prompt (`subject_definitions` with each
+  `<Picture/Video/Audio n>` role, `summary`, `retention_analysis`,
+  `detailed_description`, `overall_soundscape`, `non_diegetic_music`).
 - **Settings:** CFG 1.0 only (distilled, CFG-free), >=20 steps (default 20;
   4/8 steps require a turbo LoRA custom workflow), 24 fps, 17k+5 frame grid
   (5 s = 124, 10 s = 243, 15 s = 362), 32-px canvas with 768 px short-edge
@@ -1463,7 +1466,11 @@ workflow needed), and still accepts `workflow_json`/`workflow_path` plus
   GGUF loaders come from ComfyUI-GGUF.
 - **Limits:** open weights cap at a 768 px short edge; 2K
   (H3-Regenerate-2K), H3-Context-IR and the Prompt Optimizer are hosted-only
-  and not open source. There is no official negative prompt. The MiniMax H3
+  and not open source. `comfyui_video` can opt into the two hosted steps for a
+  local clip with `h3_context_ir` (rewrite an unstructured prompt before
+  compiling) and `h3_regenerate_2k` (upscale the finished clip to
+  `<stem>_2k.mp4`); both require `MINIMAX_API_KEY` and never call the API
+  without it. There is no official negative prompt. The MiniMax H3
   Community License excludes the EU, UK, South Korea and the US from the
   open-weight applicable territory; commercial use in Spain needs a separate
   license form from MiniMax (not legal advice).

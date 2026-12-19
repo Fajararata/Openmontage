@@ -40,10 +40,12 @@ from tools._comfyui.metadata import (
 )
 from tools.video._shared import probe_output
 from tools.video.minimax_h3_prompt import (
-    DEFAULT_STYLE,
     H3PromptError,
-    build_h3_prompt,
     h3_prompt_warnings,
+    minimax_api_key,
+    prepare_h3_prompt,
+    references_for_refs,
+    regenerate_2k,
 )
 
 _WORKFLOWS = Path(__file__).resolve().parent.parent / "_comfyui" / "workflows"
@@ -358,6 +360,26 @@ class ComfyUIVideo(BaseTool):
                 "description": "non_diegetic_music text for MiniMax H3 local (default N/A).",
             },
             "silent": {"type": "boolean", "default": False},
+            "h3_context_ir": {
+                "type": "boolean",
+                "default": False,
+                "description": (
+                    "MiniMax H3 local: rewrite an unstructured idea with the "
+                    "hosted H3-Context-IR endpoint before compiling (needs "
+                    "MINIMAX_API_KEY; falls back to the local compiler on "
+                    "failure or without a key). Structured script/scene_plan/"
+                    "shots always compile locally."
+                ),
+            },
+            "h3_regenerate_2k": {
+                "type": "boolean",
+                "default": False,
+                "description": (
+                    "MiniMax H3 local: after rendering the 768p clip, call the "
+                    "hosted H3-Regenerate-2K endpoint to upscale it to 2K "
+                    "(needs MINIMAX_API_KEY; never called without a key)."
+                ),
+            },
             "h3_variant": {
                 "type": "string",
                 "enum": ["auto", "fl2va", "ref2va"],
@@ -664,6 +686,8 @@ class ComfyUIVideo(BaseTool):
         h3_variant: str | None = None
         h3_settings: dict[str, Any] | None = None
         h3_prompt: str | None = None
+        h3_prompt_meta: dict[str, Any] = {}
+        h3_warnings: list[str] = []
         if h3_local_builtin:
             try:
                 h3_variant = self._h3_variant(inputs)
@@ -672,6 +696,7 @@ class ComfyUIVideo(BaseTool):
                     inputs,
                     self._h3_alignment_mode(inputs, h3_variant),
                     h3_settings["duration_seconds"],
+                    h3_prompt_meta,
                 )
             except (H3PromptError, ValueError) as exc:
                 return ToolResult(
@@ -789,6 +814,7 @@ class ComfyUIVideo(BaseTool):
                                 inputs,
                                 self._h3_custom_alignment_mode(workflow, inputs),
                                 custom_duration,
+                                h3_prompt_meta,
                             )
                         except (H3PromptError, ValueError) as exc:
                             return ToolResult(
@@ -856,6 +882,37 @@ class ComfyUIVideo(BaseTool):
                 success=False, error=f"ComfyUI video generation failed: {exc}"
             )
 
+        h3_2k: dict[str, Any] | None = None
+        if h3_local_builtin and inputs.get("h3_regenerate_2k"):
+            if not minimax_api_key():
+                h3_warnings.append(
+                    "h3_regenerate_2k requested but MINIMAX_API_KEY is not set; "
+                    "kept the local 768p clip"
+                )
+            else:
+                try:
+                    src = Path(paths[0])
+                    target = src.with_name(f"{src.stem}_2k{src.suffix or '.mp4'}")
+                    res = regenerate_2k(
+                        src.read_bytes(),
+                        h3_prompt or str(inputs.get("prompt") or ""),
+                    )
+                    with requests.get(res["url"], stream=True, timeout=300) as fr:
+                        fr.raise_for_status()
+                        with target.open("wb") as fh:
+                            for chunk in fr.iter_content(1024 * 1024):
+                                fh.write(chunk)
+                    paths = [target] + list(paths[1:])
+                    h3_2k = {
+                        "url": res["url"],
+                        "task_id": res.get("task_id"),
+                        "output": str(target),
+                    }
+                except Exception as exc:  # noqa: BLE001 — keep the local clip when hosted 2K fails
+                    h3_warnings.append(
+                        f"h3_regenerate_2k failed, kept the local clip: {exc}"
+                    )
+
         model_name = self._model_name(inputs, custom_workflow, h3_plan)
         partner_execution = model_family in partner_nodes and not custom_workflow
         prompt_used = h3_prompt if h3_prompt is not None else inputs.get("prompt")
@@ -870,8 +927,8 @@ class ComfyUIVideo(BaseTool):
             "hosted": partner_execution,
             "network_required": partner_execution,
         }
-        if h3_custom_warnings:
-            result_data["warnings"] = h3_custom_warnings
+        if h3_custom_warnings or h3_warnings:
+            result_data["warnings"] = [*h3_custom_warnings, *h3_warnings]
         if h3_local_builtin and h3_settings is not None and h3_plan is not None:
             result_data.update(
                 {
@@ -881,6 +938,7 @@ class ComfyUIVideo(BaseTool):
                     "fps": _H3_FPS,
                     "duration_seconds": h3_settings["duration_seconds"],
                     "h3_settings": h3_settings,
+                    "h3_prompt_source": h3_prompt_meta.get("source", "local"),
                     "h3_model_plan": {
                         key: h3_plan[key]
                         for key in (
@@ -900,6 +958,13 @@ class ComfyUIVideo(BaseTool):
             if h3_prompt:
                 result_data["prompt_warnings"] = h3_prompt_warnings(
                     h3_prompt, duration=h3_settings["duration_seconds"]
+                )
+            if h3_2k:
+                result_data["h3_regenerate_2k"] = h3_2k
+            if h3_prompt_meta.get("context_ir_error"):
+                result_data.setdefault("warnings", []).append(
+                    "Context-IR failed, compiled locally: "
+                    + str(h3_prompt_meta["context_ir_error"])
                 )
         elif partner_execution:
             result_data.update(
@@ -1082,7 +1147,10 @@ class ComfyUIVideo(BaseTool):
 
     @staticmethod
     def _h3_prompt_for(
-        inputs: dict[str, Any], alignment_mode: str, duration: float | None
+        inputs: dict[str, Any],
+        alignment_mode: str,
+        duration: float | None,
+        meta: dict[str, Any] | None = None,
     ) -> str:
         script = inputs.get("script") if isinstance(inputs.get("script"), dict) else None
         scene_plan = (
@@ -1097,9 +1165,26 @@ class ComfyUIVideo(BaseTool):
             raise H3PromptError(
                 "MiniMax H3 local needs a prompt, script, scene_plan or shots"
             )
-        style = inputs["style"] if "style" in inputs else DEFAULT_STYLE
-        return build_h3_prompt(
-            idea=None if structured else idea,
+        refs: list[dict[str, Any]] | None = None
+        if alignment_mode == "ref2va":
+            ref_paths = list(inputs.get("reference_image_paths") or [])
+            if not ref_paths and inputs.get("reference_image_path"):
+                ref_paths = [inputs["reference_image_path"]]
+            refs = references_for_refs(
+                "r2v", [{"kind": "picture"} for _ in ref_paths]
+            )
+        style = inputs.get("style")
+        mode = {
+            "i2va": "i2v",
+            "fl2va": "flf2v",
+            "l2va": "l2v",
+            "ref2va": "r2v",
+        }.get(alignment_mode, "t2v")
+        result = prepare_h3_prompt(
+            idea if isinstance(idea, str) else "",
+            mode=mode,
+            duration_s=float(duration) if duration is not None else None,
+            references=refs,
             script=script,
             scene_plan=scene_plan,
             shots=shots,
@@ -1107,10 +1192,16 @@ class ComfyUIVideo(BaseTool):
             music=inputs.get("music"),
             style=style,
             language=str(inputs.get("language") or "English"),
-            duration=float(duration) if duration is not None else None,
             silent=bool(inputs.get("silent", False)),
-            alignment_mode=alignment_mode,
+            hosted=bool(inputs.get("h3_context_ir")),
         )
+        if meta is not None:
+            meta["source"] = result.get("source", "local")
+            if result.get("task_id"):
+                meta["task_id"] = result["task_id"]
+            if result.get("context_ir_error"):
+                meta["context_ir_error"] = result["context_ir_error"]
+        return result["prompt"]
 
     def _require_h3_nodes(self, plan: dict[str, Any]) -> None:
         conditioning = (

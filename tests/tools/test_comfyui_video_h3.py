@@ -466,3 +466,159 @@ def test_custom_h3_workflow_warns_when_audio_vae_not_decoded(tmp_path):
     )
     assert result.success, result.error
     assert any("VAEDecodeAudio" in w for w in result.data["warnings"])
+
+
+def test_ref2va_prompt_uses_six_section_format_with_roles(tmp_path):
+    models = _gguf_models("ref2va")
+    models["diffusion_models"].extend(
+        n for n in _gguf_models("fl2va")["diffusion_models"] if n not in models["diffusion_models"]
+    )
+    tool, seen = _make_tool(models)
+    result = tool.execute(
+        {
+            "prompt": "<Picture 1> meets <Picture 2> at the station",
+            "model_family": "minimax_h3_local",
+            "operation": "reference_to_video",
+            "reference_image_paths": [str(tmp_path / "a.png"), str(tmp_path / "b.png")],
+            "output_path": str(tmp_path / "r2v.mp4"),
+        }
+    )
+    assert result.success, result.error
+    prompt = seen["workflow"]["5"]["inputs"]["prompt"]
+    assert prompt.startswith(
+        "subject_definitions:\n<Picture 1> is the identity and appearance reference"
+    )
+    assert "<Picture 2> is the identity and appearance reference" in prompt
+    assert "detailed_description:\n[Shot 1]" in prompt
+    assert "overall_soundscape:" in prompt and "non_diegetic_music:" in prompt
+
+
+def test_h3_context_ir_only_called_with_key_and_falls_back(tmp_path, monkeypatch):
+    import tools.video.minimax_h3_prompt as h3mod
+
+    calls = []
+
+    def fake_context_ir(prompt, **kwargs):
+        calls.append(prompt)
+        return {"prompt": "a lighthouse at dusk under a storm", "task_id": "t1"}
+
+    monkeypatch.setattr(h3mod, "context_ir", fake_context_ir)
+    monkeypatch.setattr(h3mod, "minimax_api_key", lambda: "")
+
+    tool, seen = _make_tool(_gguf_models())
+    no_key = tool.execute(
+        {
+            "prompt": "a lighthouse at dusk",
+            "model_family": "minimax_h3_local",
+            "h3_context_ir": True,
+            "output_path": str(tmp_path / "nokey.mp4"),
+        }
+    )
+    assert no_key.success, no_key.error
+    assert calls == []
+    assert no_key.data["h3_prompt_source"] == "local"
+    assert "a lighthouse at dusk" in seen["workflow"]["5"]["inputs"]["prompt"]
+
+    monkeypatch.setattr(h3mod, "minimax_api_key", lambda: "test-key")
+    with_key = tool.execute(
+        {
+            "prompt": "a lighthouse at dusk",
+            "model_family": "minimax_h3_local",
+            "h3_context_ir": True,
+            "output_path": str(tmp_path / "key.mp4"),
+        }
+    )
+    assert with_key.success, with_key.error
+    assert calls == ["a lighthouse at dusk"]
+    assert with_key.data["h3_prompt_source"] == "context_ir"
+    assert "storm" in with_key.data["prompt"]
+
+    def failing_context_ir(*args, **kwargs):
+        raise RuntimeError("hosted down")
+
+    monkeypatch.setattr(h3mod, "context_ir", failing_context_ir)
+    failed = tool.execute(
+        {
+            "prompt": "a lighthouse at dusk",
+            "model_family": "minimax_h3_local",
+            "h3_context_ir": True,
+            "output_path": str(tmp_path / "fallback.mp4"),
+        }
+    )
+    assert failed.success, failed.error
+    assert failed.data["h3_prompt_source"] == "local"
+    assert any("Context-IR failed" in w for w in failed.data["warnings"])
+
+
+def test_h3_regenerate_2k_requires_key_and_replaces_output(tmp_path, monkeypatch):
+    import tools.video.comfyui_video as mod
+
+    monkeypatch.setattr(mod, "minimax_api_key", lambda: "")
+    regen_calls = []
+    monkeypatch.setattr(
+        mod,
+        "regenerate_2k",
+        lambda *args, **kwargs: regen_calls.append((args, kwargs)),
+    )
+    tool, _ = _make_tool(_gguf_models())
+    original_generate = tool._client.generate
+
+    def write_generate(*args, **kwargs):
+        dest = kwargs["dest"]
+        Path(dest).write_bytes(b"local-video")
+        return original_generate(*args, **kwargs)
+
+    tool._client.generate = write_generate
+    no_key = tool.execute(
+        {
+            "prompt": "a calm sea",
+            "model_family": "minimax_h3_local",
+            "h3_regenerate_2k": True,
+            "output_path": str(tmp_path / "local.mp4"),
+        }
+    )
+    assert no_key.success, no_key.error
+    assert regen_calls == []
+    assert no_key.data["output"] == str(tmp_path / "local.mp4")
+    assert any("MINIMAX_API_KEY" in w for w in no_key.data["warnings"])
+
+    monkeypatch.setattr(mod, "minimax_api_key", lambda: "test-key")
+    monkeypatch.setattr(
+        mod,
+        "regenerate_2k",
+        lambda data, prompt, **kwargs: {
+            "url": "https://example.test/2k.mp4",
+            "task_id": "t2",
+        },
+    )
+
+    class FakeStream:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, size):
+            yield b"2k-"
+            yield b"video"
+
+    monkeypatch.setattr(
+        mod.requests, "get", lambda url, **kwargs: FakeStream()
+    )
+    ok = tool.execute(
+        {
+            "prompt": "a calm sea",
+            "model_family": "minimax_h3_local",
+            "h3_regenerate_2k": True,
+            "output_path": str(tmp_path / "local.mp4"),
+        }
+    )
+    assert ok.success, ok.error
+    target = tmp_path / "local_2k.mp4"
+    assert ok.data["output"] == str(target)
+    assert target.read_bytes() == b"2k-video"
+    assert ok.data["h3_regenerate_2k"]["url"] == "https://example.test/2k.mp4"
