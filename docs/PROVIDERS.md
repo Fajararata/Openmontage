@@ -1707,3 +1707,11 @@ migration guidance; Vertex and aggregator routes are handled separately.
 Eleven v4 now uses the dialogue contract and Turbo uses its WebSocket transport.
 New provider availability is credential-based, not a live entitlement check.
 Pricing requires current quotes except the explicitly dated HeyGen free promotion.
+
+### PixelDojo
+
+Set `PIXELDOJO_API_KEY` in the environment. Select `pixeldojo_image` or
+`pixeldojo_video` explicitly. Both accept a prompt, an optional HTTPS
+`image_url` for editing or animation, and an unused `output_path`. Video
+accepts 1–20 seconds and 720p or 1080p. Requests use PixelDojo credits.
+To recover a task, pass its `job_id` instead of the prompt.
