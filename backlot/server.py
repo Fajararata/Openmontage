@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import time
 from html import escape as _html_escape
 from contextlib import asynccontextmanager, suppress
@@ -21,6 +22,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
+from backlot.base_path import normalize_base_path
 from backlot.state import (
     PROJECTS_DIR,
     REPO_ROOT,
@@ -40,31 +42,22 @@ _IGNORE_PARTS = {"node_modules", ".git", "__pycache__", ".cache"}
 SSE_HEARTBEAT_SECONDS = 15
 
 
-def normalize_base_path(value: str | None) -> str:
-    """Normalize an optional URL path prefix ("" for root, "/openmontage" otherwise)."""
-    path = (value or "").strip()
-    if not path or path == "/":
-        return ""
-    if not path.startswith("/"):
-        path = "/" + path
-    path = path.rstrip("/")
-    if "?" in path or "#" in path:
-        raise ValueError("base path must be a URL path without query or fragment")
-    return path
-
-
 def _ui_html(name: str, assets: tuple[str, ...], base_path: str = "") -> HTMLResponse:
     html = (UI_DIR / name).read_text(encoding="utf-8")
+    escaped_base = _html_escape(base_path, quote=True)
     for asset in assets:
         path = UI_DIR / asset
         if path.is_file():
             version = str(int(path.stat().st_mtime))
-            url = f"{base_path}/ui/{asset}" if base_path else f"/ui/{asset}"
+            url = f"{escaped_base}/ui/{asset}" if base_path else f"/ui/{asset}"
             html = html.replace(f"/ui/{asset}", f"{url}?v={version}")
     if base_path:
-        html = html.replace('href="/"', f'href="{base_path}/"')
-    meta = f'<meta name="backlot-base-path" content="{_html_escape(base_path, quote=True)}">'
-    html = html.replace('<meta charset="UTF-8">', f'<meta charset="UTF-8">\n{meta}', 1)
+        html = html.replace('href="/"', f'href="{escaped_base}/"')
+    meta = f'<meta name="backlot-base-path" content="{escaped_base}">'
+    if re.search(r"</head>", html, flags=re.IGNORECASE):
+        html = re.sub(r"</head>", lambda _match: f"{meta}\n</head>", html, count=1, flags=re.IGNORECASE)
+    else:
+        html = f"{meta}\n{html}"
     return HTMLResponse(html)
 
 
@@ -197,23 +190,24 @@ def create_app(base_path: str | None = None) -> FastAPI:
 
     if base_path:
         @app.middleware("http")
-        async def strip_base_path(request, call_next):
+        async def normalize_base_path_scope(request, call_next):
             path = request.scope.get("path", "")
-            if path == base_path:
-                request.scope["path"] = "/"
-            elif path.startswith(base_path + "/"):
-                request.scope["path"] = path[len(base_path):]
-            else:
-                return await call_next(request)
-            if request.scope.get("raw_path") is not None:
-                request.scope["raw_path"] = request.scope["path"].encode("utf-8")
+            # Keep the full public path in scope and expose the prefix as
+            # root_path. Starlette then routes on the remainder, while generated
+            # redirects retain the prefix. Requests arriving from a proxy that
+            # already stripped the prefix are normalized to the same shape.
+            if path != base_path and not path.startswith(base_path + "/"):
+                if not path.startswith("/"):
+                    path = "/" + path
+                request.scope["path"] = base_path + path
+            request.scope["root_path"] = base_path
             return await call_next(request)
 
     # ---- API ----------------------------------------------------------
 
     @app.get("/api/health")
     async def health() -> dict:
-        return {"ok": True, "app": "backlot"}
+        return {"ok": True, "app": "backlot", "base_path": base_path}
 
     @app.get("/api/projects")
     async def projects() -> list:
@@ -415,4 +409,16 @@ def _thumbnail_for(source: Path, width: int) -> Optional[Path]:
         return None
 
 
-app = create_app()
+def _default_app():
+    try:
+        return create_app()
+    except ValueError as exc:
+        # Importing the module (for example from the CLI with an explicit
+        # --base-path) must not fail because of an invalid environment value.
+        async def unavailable(scope, receive, send):
+            raise RuntimeError(f"Backlot: {exc}")
+
+        return unavailable
+
+
+app = _default_app()

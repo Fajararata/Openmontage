@@ -14,6 +14,15 @@ export function baseURL(path) {
   return path;
 }
 
+// Remove the deployment prefix before parsing route segments. A prefix may
+// itself contain a /p/ segment, so callers must not split the raw pathname.
+export function stripBasePath(pathname) {
+  if (!BASE_PATH) return pathname;
+  if (pathname === BASE_PATH) return "/";
+  if (pathname.startsWith(BASE_PATH + "/")) return pathname.slice(BASE_PATH.length);
+  return pathname;
+}
+
 export async function getJSON(url) {
   const res = await fetch(baseURL(url));
   if (!res.ok) throw new Error(`${res.status} ${url}`);

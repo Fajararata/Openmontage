@@ -2,10 +2,10 @@
 
 import {
   STAGE_ICONS, el, fmtAgo, fmtClock, fmtDuration, fmtMoney,
-  getJSON, mediaURL, subscribe, thumbURL, waveBars, baseURL,
+  getJSON, mediaURL, subscribe, thumbURL, waveBars, baseURL, stripBasePath,
 } from "./lib.js";
 
-const rawProjectPath = location.pathname.split("/p/")[1] || "";
+const rawProjectPath = stripBasePath(location.pathname).split("/p/")[1] || "";
 const projectId = decodeURIComponent(rawProjectPath);
 const encodedProjectId = encodeURIComponent(projectId);
 const app = document.getElementById("app");
