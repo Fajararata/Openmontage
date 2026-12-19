@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import time
+from html import escape as _html_escape
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Optional
@@ -38,13 +40,31 @@ _IGNORE_PARTS = {"node_modules", ".git", "__pycache__", ".cache"}
 SSE_HEARTBEAT_SECONDS = 15
 
 
-def _ui_html(name: str, assets: tuple[str, ...]) -> HTMLResponse:
+def normalize_base_path(value: str | None) -> str:
+    """Normalize an optional URL path prefix ("" for root, "/openmontage" otherwise)."""
+    path = (value or "").strip()
+    if not path or path == "/":
+        return ""
+    if not path.startswith("/"):
+        path = "/" + path
+    path = path.rstrip("/")
+    if "?" in path or "#" in path:
+        raise ValueError("base path must be a URL path without query or fragment")
+    return path
+
+
+def _ui_html(name: str, assets: tuple[str, ...], base_path: str = "") -> HTMLResponse:
     html = (UI_DIR / name).read_text(encoding="utf-8")
     for asset in assets:
         path = UI_DIR / asset
         if path.is_file():
             version = str(int(path.stat().st_mtime))
-            html = html.replace(f"/ui/{asset}", f"/ui/{asset}?v={version}")
+            url = f"{base_path}/ui/{asset}" if base_path else f"/ui/{asset}"
+            html = html.replace(f"/ui/{asset}", f"{url}?v={version}")
+    if base_path:
+        html = html.replace('href="/"', f'href="{base_path}/"')
+    meta = f'<meta name="backlot-base-path" content="{_html_escape(base_path, quote=True)}">'
+    html = html.replace('<meta charset="UTF-8">', f'<meta charset="UTF-8">\n{meta}', 1)
     return HTMLResponse(html)
 
 
@@ -171,8 +191,23 @@ async def _lifespan(app: FastAPI):
             await task
 
 
-def create_app() -> FastAPI:
+def create_app(base_path: str | None = None) -> FastAPI:
+    base_path = normalize_base_path(base_path if base_path is not None else os.environ.get("BACKLOT_BASE_PATH", ""))
     app = FastAPI(title="Backlot", docs_url=None, redoc_url=None, lifespan=_lifespan)
+
+    if base_path:
+        @app.middleware("http")
+        async def strip_base_path(request, call_next):
+            path = request.scope.get("path", "")
+            if path == base_path:
+                request.scope["path"] = "/"
+            elif path.startswith(base_path + "/"):
+                request.scope["path"] = path[len(base_path):]
+            else:
+                return await call_next(request)
+            if request.scope.get("raw_path") is not None:
+                request.scope["raw_path"] = request.scope["path"].encode("utf-8")
+            return await call_next(request)
 
     # ---- API ----------------------------------------------------------
 
@@ -288,15 +323,15 @@ def create_app() -> FastAPI:
 
     @app.get("/p/{project_id}")
     async def board_page(project_id: str) -> HTMLResponse:
-        return _ui_html("board.html", ("board.css", "board.js"))
+        return _ui_html("board.html", ("board.css", "board.js"), base_path)
 
     @app.get("/p/{project_path:path}")
     async def board_page_path(project_path: str) -> HTMLResponse:
-        return _ui_html("board.html", ("board.css", "board.js"))
+        return _ui_html("board.html", ("board.css", "board.js"), base_path)
 
     @app.get("/")
     async def library_page() -> HTMLResponse:
-        return _ui_html("index.html", ("board.css", "library.js"))
+        return _ui_html("index.html", ("board.css", "library.js"), base_path)
 
     if UI_DIR.is_dir():
         app.mount("/ui", StaticFiles(directory=UI_DIR), name="ui")
@@ -309,6 +344,8 @@ def create_app() -> FastAPI:
     async def ui_no_cache(request, call_next):
         response = await call_next(request)
         path = request.url.path
+        if base_path and (path == base_path or path.startswith(base_path + "/")):
+            path = path[len(base_path):] or "/"
         if path == "/" or path.startswith("/ui") or path.startswith("/p/"):
             response.headers["Cache-Control"] = "no-cache"
         return response

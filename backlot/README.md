@@ -9,6 +9,9 @@ derived from what the pipeline already writes to `projects/<id>/`.
 python -m backlot open <project-id>   # start server if needed + open browser
 python -m backlot open                # library view (all projects)
 python -m backlot serve --port 4750   # run the server in the foreground
+
+# Mount below a reverse-proxy prefix instead of the root:
+python -m backlot serve --port 4750 --base-path /openmontage
 ```
 
 Backlot binds to `127.0.0.1` and accepts HTTP requests only for `127.0.0.1`
@@ -42,6 +45,49 @@ Try it without a real production:
 python scripts/backlot_simulate_run.py          # live demo run (~1 min)
 python -m backlot open backlot-demo-run
 ```
+
+## Serving under a path prefix
+
+Backlot can be exposed at a subpath such as `/openmontage/` instead of the
+deployment root. The default remains the root path, so existing local usage is
+unchanged.
+
+Set the path prefix with `--base-path` or `BACKLOT_BASE_PATH`:
+
+```bash
+python -m backlot serve --port 4750 --base-path /openmontage
+
+# equivalent, using the environment variable
+BACKLOT_BASE_PATH=/openmontage python -m backlot serve --port 4750
+```
+
+`python -m backlot open --base-path /openmontage` uses the same prefix when it
+starts the server and when it prints or opens the browser URL. The prefix must
+be a URL path; a trailing slash is normalized away.
+
+The server injects the prefix into the page as
+`<meta name="backlot-base-path">`; the UI builds its API, media, thumbnail,
+project-page, and library links from it. The server accepts both the prefixed
+URLs (`/openmontage/api/...`) and the root-relative URLs it sees when the proxy
+strips the prefix (`/api/...`), so either proxy style works. No response
+rewriting (for example, Nginx `sub_filter`) is required.
+
+Example Nginx location (prefix stripped before forwarding):
+
+```nginx
+location /openmontage/ {
+    proxy_pass http://127.0.0.1:4750/;
+    proxy_http_version 1.1;
+    proxy_set_header Host 127.0.0.1;
+    proxy_buffering off;
+    proxy_read_timeout 3600s;
+}
+```
+
+Host validation still applies: the proxy must send `Host: 127.0.0.1` or
+`Host: localhost` (the set of hosts Backlot accepts to prevent DNS rebinding).
+Because Backlot is a long-lived SSE page, keep proxy buffering off for the
+`/api/.../events` responses.
 
 ## Series
 
