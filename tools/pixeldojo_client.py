@@ -1,4 +1,4 @@
-"""Dependency-free PixelDojo v1 media client for desktop editors (Python 3.10+)."""
+"""Dependency-free PixelDojo v1 media client (Python 3.10+)."""
 
 import json
 import mimetypes
@@ -17,7 +17,7 @@ from urllib import error, parse, request
 
 @lru_cache(maxsize=1)
 def tls_context():
-    """Some macOS Blender builds ship OpenSSL without a default CA path."""
+    """Some macOS Python builds ship OpenSSL without a default CA path."""
     context = ssl.create_default_context()
     if (
         sys.platform == "darwin"
@@ -61,10 +61,14 @@ class PixelDojo:
     origin = "https://pixeldojo.ai/api/v1"
 
     def __init__(self, key=None):
-        self.key = (key if key is not None else os.getenv("PIXELDOJO_API_KEY", "")).strip()
+        self.key = (
+            key if key is not None else os.getenv("PIXELDOJO_API_KEY", "")
+        ).strip()
         if not self.key:
             raise PixelDojoError("Set PIXELDOJO_API_KEY or supply a PixelDojo key")
-        self.http = request.build_opener(NoRedirect, request.HTTPSHandler(context=tls_context()))
+        self.http = request.build_opener(
+            NoRedirect, request.HTTPSHandler(context=tls_context())
+        )
 
     def _api(self, path, data=None, content_type="application/json", token=None):
         headers = {"Authorization": "Bearer " + self.key, "Accept": "application/json"}
@@ -86,7 +90,10 @@ class PixelDojo:
     def _read(self, req):
         try:
             with self.http.open(req, timeout=120) as response:
-                return json.load(response)
+                payload = json.load(response)
+                if not isinstance(payload, dict):
+                    raise PixelDojoError("Invalid PixelDojo response")
+                return payload
         except error.HTTPError as exc:
             try:
                 reason = message(json.load(exc))
@@ -96,7 +103,9 @@ class PixelDojo:
                 exc.close()
             raise PixelDojoError(f"PixelDojo HTTP {exc.code}: {reason}") from exc
         except ValueError as exc:
-            raise PixelDojoError(f"PixelDojo connection or response error: {exc}") from exc
+            raise PixelDojoError(
+                f"PixelDojo connection or response error: {exc}"
+            ) from exc
 
     def credits(self):
         return self._api("/credits")["credits"]
@@ -129,7 +138,9 @@ class PixelDojo:
             f"\r\nContent-Type: {mime}\r\n\r\n"
         ).encode()
         body = b"".join([head, data, f"\r\n--{boundary}--\r\n".encode()])
-        return self._api("/upload", body, "multipart/form-data; boundary=" + boundary)["url"]
+        return self._api("/upload", body, "multipart/form-data; boundary=" + boundary)[
+            "url"
+        ]
 
     def submit(self, model, *, idempotency_key=None, **inputs):
         """One paid POST. Keep the same key only when recovering the same request."""
@@ -145,10 +156,22 @@ class PixelDojo:
         return self._api("/jobs/" + parse.quote(job_id, safe=""))
 
     def wait(self, job, *, timeout=5400, interval=3, check_cancel=None):
+        job_id = job.get("jobId")
+        if not isinstance(job_id, str) or not job_id.startswith("job_"):
+            raise PixelDojoError("Missing PixelDojo job ID")
+
+        def poll():
+            current = self.status(job_id)
+            if current.get("jobId") != job_id:
+                raise PixelDojoError("Unexpected PixelDojo job ID")
+            return current
+
         end = time.monotonic() + timeout
         if job.get("status") == "completed" and not job.get("output"):
-            job = self.status(job["jobId"])
+            job = poll()
         while job.get("status") not in ("completed", "failed"):
+            if job.get("status") in ("cancelled", "canceled", "expired", "error"):
+                raise PixelDojoError("PixelDojo job ended without media")
             if check_cancel:
                 check_cancel()
             if time.monotonic() >= end:
@@ -156,7 +179,7 @@ class PixelDojo:
                     f"Timed out. Resume job {job['jobId']} instead of resubmitting"
                 )
             time.sleep(interval)
-            job = self.status(job["jobId"])
+            job = poll()
         return result_url(job)
 
     @staticmethod
@@ -171,9 +194,14 @@ class PixelDojo:
         ):
             tmp = Path(out.name)
             try:
-                shutil.copyfileobj(response, out)
+                try:
+                    shutil.copyfileobj(response, out)
+                except IncompleteRead as exc:
+                    raise PixelDojoError("Incomplete media download") from exc
                 size = out.tell()
-                if not size or size != int(response.headers.get("Content-Length", size)):
+                if not size or size != int(
+                    response.headers.get("Content-Length", size)
+                ):
                     raise PixelDojoError("Incomplete media download")
                 out.close()
                 os.replace(tmp, path)
