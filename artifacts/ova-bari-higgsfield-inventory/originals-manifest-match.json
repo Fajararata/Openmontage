@@ -1,0 +1,249 @@
+{
+  "originals_checked": 27,
+  "all_exist": true,
+  "rows": [
+    {
+      "shot": 1,
+      "job_id": "3a2a062b-fd25-493d-8acb-553b14b675d0",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_182336_3a2a062b-fd25-493d-8acb-553b14b675d0.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-01.mp4",
+      "local_exists": true,
+      "size": 3154864,
+      "sha256": "e34699cc375a33e79f44a904dc47c3d2f04b2fe8a2c1bcb68215580bdc363a54"
+    },
+    {
+      "shot": 2,
+      "job_id": "59d100d9-eabb-4007-9fc5-86dafb1bd8a2",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_182832_59d100d9-eabb-4007-9fc5-86dafb1bd8a2.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-02.mp4",
+      "local_exists": true,
+      "size": 10542416,
+      "sha256": "a4dbb7ed0783f3ae647acbd572f032e974547ea70d40b605de3c9b00418e7a9e"
+    },
+    {
+      "shot": 3,
+      "job_id": "e582656e-03bd-4ba1-8581-ab7220982de1",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_182831_e582656e-03bd-4ba1-8581-ab7220982de1.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-03.mp4",
+      "local_exists": true,
+      "size": 5880236,
+      "sha256": "f151a953842d41064015ec1da2d1dcfec081b19bdb2c9c7ccd5f479ba3f4bad7"
+    },
+    {
+      "shot": 4,
+      "job_id": "4a4700f3-6261-4896-af79-f915ce3459c2",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_182833_4a4700f3-6261-4896-af79-f915ce3459c2.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-04.mp4",
+      "local_exists": true,
+      "size": 6677730,
+      "sha256": "6a64359c0aa8865067b5c7cb1f4ecc94c3c34a49d22c088b22890ae4c789798a"
+    },
+    {
+      "shot": 5,
+      "job_id": "3e9fe02b-e215-4a4d-ab0e-e2abf63878c5",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_182834_3e9fe02b-e215-4a4d-ab0e-e2abf63878c5.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-05.mp4",
+      "local_exists": true,
+      "size": 6312864,
+      "sha256": "48479d816cdecb0869c7d544908d2e51ba9ba9336f1cc5ffd7f3461dc4b37b2c"
+    },
+    {
+      "shot": 6,
+      "job_id": "56464827-46d1-406e-8643-79cf891b06c7",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_183352_56464827-46d1-406e-8643-79cf891b06c7.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-06.mp4",
+      "local_exists": true,
+      "size": 8250916,
+      "sha256": "c9885e434deebb6b5086e15448b83bea3e06886add0dee639ffd9f04ccb39c8b"
+    },
+    {
+      "shot": 7,
+      "job_id": "538eead6-809e-4ec8-93b5-9412a2e9b1c5",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_183352_538eead6-809e-4ec8-93b5-9412a2e9b1c5.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-07.mp4",
+      "local_exists": true,
+      "size": 7196268,
+      "sha256": "09a7fb96b455b46b3a726bfa1e92ee92cbdb6f919120de6ca376ba3f03710262"
+    },
+    {
+      "shot": 8,
+      "job_id": "44b78ea0-d56b-44e2-897f-7f58d8f3f6bf",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_183353_44b78ea0-d56b-44e2-897f-7f58d8f3f6bf.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-08.mp4",
+      "local_exists": true,
+      "size": 7546902,
+      "sha256": "04f877984a6735cbb4b114f76889e03fbbda0971b5e2f49cb754ca48b0637f93"
+    },
+    {
+      "shot": 9,
+      "job_id": "be1d4a10-e6a0-4d39-b259-6b47f83f73db",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_183353_be1d4a10-e6a0-4d39-b259-6b47f83f73db.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-09.mp4",
+      "local_exists": true,
+      "size": 12784686,
+      "sha256": "82bf9cf966df48b60f4d3f1cebcafffca10794e0e9798590712f487a201de6b3"
+    },
+    {
+      "shot": 10,
+      "job_id": "eeb10668-80da-446f-86e7-b84b5a4f1316",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_183732_eeb10668-80da-446f-86e7-b84b5a4f1316.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-10.mp4",
+      "local_exists": true,
+      "size": 6013928,
+      "sha256": "d2b242c9cae4a7b7ae256a6632e9d783a7ea6bb8a35ac0a4b3ab2c97e7990ce6"
+    },
+    {
+      "shot": 11,
+      "job_id": "4b4e043c-538e-4481-80d7-589d5702dd37",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_183731_4b4e043c-538e-4481-80d7-589d5702dd37.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-11.mp4",
+      "local_exists": true,
+      "size": 8060599,
+      "sha256": "da42e411b6f3ac6e36f1730d52062aecdd8e76595b66d731b1b91c63160eca4e"
+    },
+    {
+      "shot": 12,
+      "job_id": "bc8e9ec9-7b80-430c-a854-a441465098c5",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_183734_bc8e9ec9-7b80-430c-a854-a441465098c5.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-12.mp4",
+      "local_exists": true,
+      "size": 5985803,
+      "sha256": "be93c5f5ca216272fdec741b4b6b6a3bdd0aa49ec1406e6b634aad13eafca2df"
+    },
+    {
+      "shot": 13,
+      "job_id": "1d1680df-233e-496d-9efe-1296daa0e7a5",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_183731_1d1680df-233e-496d-9efe-1296daa0e7a5.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-13.mp4",
+      "local_exists": true,
+      "size": 11391187,
+      "sha256": "e09f7043521b64a7550e78abbfc3f1a6df50d6329532583f7102cc2ff88f23ec"
+    },
+    {
+      "shot": 14,
+      "job_id": "fc54caa7-8f79-439c-8667-7377d89a2945",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_184117_fc54caa7-8f79-439c-8667-7377d89a2945.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-14.mp4",
+      "local_exists": true,
+      "size": 10348130,
+      "sha256": "a81dea231f5cc0e477c7a1265c6b46e2dd6673ea350cb800c4c7e9b866eb399c"
+    },
+    {
+      "shot": 15,
+      "job_id": "14f1f1b0-a37a-4b6a-986a-e7c345923fff",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_184117_14f1f1b0-a37a-4b6a-986a-e7c345923fff.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-15.mp4",
+      "local_exists": true,
+      "size": 9975137,
+      "sha256": "a79ec3f8b1341b886582d7f56a55dad2d024eaff77e9fb2a85e8301205072457"
+    },
+    {
+      "shot": 16,
+      "job_id": "ffa1825e-2699-4659-af05-a6d344cfe049",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_184118_ffa1825e-2699-4659-af05-a6d344cfe049.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-16.mp4",
+      "local_exists": true,
+      "size": 8325918,
+      "sha256": "2dc8bf79ad23c6b8a5ce08a7636b04c2a75cfd10da6a903b1e561ce9d150f8b9"
+    },
+    {
+      "shot": 17,
+      "job_id": "b476285b-a1fe-4898-a3e3-bb47d11fa0cc",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_184944_b476285b-a1fe-4898-a3e3-bb47d11fa0cc.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-17.mp4",
+      "local_exists": true,
+      "size": 6768385,
+      "sha256": "c516473b15a39a0712bcf336d505864b26688154152d41f10f716b3f7a5cb5de"
+    },
+    {
+      "shot": 18,
+      "job_id": "47677c8e-f61c-4f51-904c-5c6a9c30893b",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_185606_47677c8e-f61c-4f51-904c-5c6a9c30893b.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-18.mp4",
+      "local_exists": true,
+      "size": 5059352,
+      "sha256": "2dd1e570262fc51abef2140b6d31c2a478c6a98c3faeae2fd44ea90ec90965c1"
+    },
+    {
+      "shot": 19,
+      "job_id": "2568c20a-5755-476e-b32a-df54a0a79eda",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_184118_2568c20a-5755-476e-b32a-df54a0a79eda.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-19.mp4",
+      "local_exists": true,
+      "size": 9005981,
+      "sha256": "06bf5cd23305df3bf22d73a35c3e5b0d692335480ce89df129019c5b2582cabf"
+    },
+    {
+      "shot": 20,
+      "job_id": "0fdb52be-1fb4-4f8c-b7bf-7cfdafb3c650",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_184508_0fdb52be-1fb4-4f8c-b7bf-7cfdafb3c650.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-20.mp4",
+      "local_exists": true,
+      "size": 6861744,
+      "sha256": "569a325e79b371672f62cacca3349a1b63b8a97acf2114b3a10dbc413feca367"
+    },
+    {
+      "shot": 21,
+      "job_id": "5471c305-dbef-4bfa-a0f7-069486f7f173",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_184512_5471c305-dbef-4bfa-a0f7-069486f7f173.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-21.mp4",
+      "local_exists": true,
+      "size": 6166140,
+      "sha256": "e6ea79f2a2121046f033f0ae9e109d12e2a467de8dfaf8f5f3bc0c52ae6d4471"
+    },
+    {
+      "shot": 22,
+      "job_id": "4d2d3903-5cf4-4595-9e68-a5347ef24d0d",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_184510_4d2d3903-5cf4-4595-9e68-a5347ef24d0d.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-22.mp4",
+      "local_exists": true,
+      "size": 7519643,
+      "sha256": "529b8938ed8faee1214e634130ec208ea08c3205ec1b58ee51db61c8150491cb"
+    },
+    {
+      "shot": 23,
+      "job_id": "44905058-9947-4b71-8f5e-2068af0d4436",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_184507_44905058-9947-4b71-8f5e-2068af0d4436.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-23.mp4",
+      "local_exists": true,
+      "size": 7804759,
+      "sha256": "e442bfac2b4b3ff04683ce8446eb4e05f07e1945e66278ae888dfb5dba059b0c"
+    },
+    {
+      "shot": 24,
+      "job_id": "2f5061d3-9cf5-4e4b-8832-63238bfd233d",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_184946_2f5061d3-9cf5-4e4b-8832-63238bfd233d.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-24.mp4",
+      "local_exists": true,
+      "size": 8295514,
+      "sha256": "87c9fbab0b3bbf3dfd62b208f9afae582f91a5ef17cac99c78fceea70e0d8e3e"
+    },
+    {
+      "shot": 25,
+      "job_id": "fc044706-8c76-4823-a976-e0c454f6d7a8",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_184945_fc044706-8c76-4823-a976-e0c454f6d7a8.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-25.mp4",
+      "local_exists": true,
+      "size": 19130227,
+      "sha256": "e862ba01c89c0a33d45fd475e7ef8160ade1d3f41659d3d7ad47fa89ab080bdd"
+    },
+    {
+      "shot": 26,
+      "job_id": "3d0fb929-a614-4373-9057-f6c098af1a19",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_185612_3d0fb929-a614-4373-9057-f6c098af1a19.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-26.mp4",
+      "local_exists": true,
+      "size": 24931071,
+      "sha256": "f0e046d2b589bf94fa49563aa7187a788e8ab1a4224e37c7a680f1d32b10287c"
+    },
+    {
+      "shot": 27,
+      "job_id": "b4b8490e-e706-491c-9d5c-b8384f049014",
+      "manifest_url": "https://d8j0ntlcm91z4.cloudfront.net/user_37kDxnR8UqArW1K9PmcSGA3Brs4/hf_20261203_190004_b4b8490e-e706-491c-9d5c-b8384f049014.mp4",
+      "local_path": "/Users/roland/Documents/Codex/2026-12-03/https-higgsfield-ai-asset-video-https/outputs/OVA-BARI-ASTRA/OVA-BARI-G3/Originals/shot-27.mp4",
+      "local_exists": true,
+      "size": 18106622,
+      "sha256": "441ed08e5122aae0fe8dbd72b5ba72b3148ca4ff1a111c9ee9b50bc9f8889e77"
+    }
+  ]
+}
