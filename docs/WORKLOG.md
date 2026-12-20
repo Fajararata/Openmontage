@@ -19,3 +19,4 @@
 | 2026-12-20T00:59:58Z | ova-bari-video-finishing | showrunner | Author returned blank intake template and CONFIRM; G0/G0.5 still BLOCKED; finishing held |
 | 2026-12-20T01:07:15Z | ova-bari-video-finishing | showrunner | Author asked to see the final result; G0/G0.5 still BLOCKED; polish MP4 remains preview-only |
 | 2026-12-20T01:25:00Z | ova-bari-video-finishing | showrunner | Author asked to fix shot 20, blink on snare, correct faces, and remove duplicate characters; stills inspected; picture rewrite held; G0/G0.5 still BLOCKED |
+| 2026-12-20T01:35:00Z | ova-bari-video-finishing | showrunner | Author: “go final steps and sow me”; G0/G0.5 still BLOCKED; final steps held; polish remains preview-only |
