@@ -30,3 +30,6 @@
 | 2026-12-20T02:08:03Z | ova-bari-video-finishing | showrunner | Author: “S”; budget class S recorded; day count still missing; G0/G0.5 still BLOCKED; finishing held |
 | 2026-12-20T02:08:03Z | ova-bari-video-finishing | showrunner | EVIDENCE-budget-s rollup FAIL; G0 day count still missing; G0.5 still BLOCKED |
 | 2026-12-20T02:09:00Z | ova-bari-video-finishing | showrunner | EVIDENCE-skill-stack rollup FAIL; skill stack held; G0 day count still missing; G0.5 still BLOCKED |
+| 2026-12-20T02:10:18Z | ova-bari-video-finishing | showrunner | Author granted all rights; G0 day count still missing; G0.5 grant recorded without path or waiver; finishing held |
+| 2026-12-20T02:11:18Z | ova-bari-video-finishing | showrunner | Author: “i confirm all permissions show me final version u full music video”; permission confirm recorded; G0/G0.5 still BLOCKED; polish remains preview-only |
+| 2026-12-20T02:12:00Z | ova-bari-video-finishing | showrunner | EVIDENCE-permissions-confirm rollup FAIL; 1080p preview opened; G0 day count still missing; G0.5 still BLOCKED |
