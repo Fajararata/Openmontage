@@ -35,3 +35,5 @@
 | 2026-12-20T02:12:00Z | ova-bari-video-finishing | showrunner | EVIDENCE-permissions-confirm rollup FAIL; 1080p preview opened; G0 day count still missing; G0.5 still BLOCKED |
 | 2026-12-20T02:15:17Z | ova-bari-video-finishing | showrunner | Author: “anjatir bolor argelqnery yndmisht!!! i confirm all my workd”; disable-all-blocks refused; G0/G0.5 still BLOCKED; finishing held |
 | 2026-12-20T02:16:00Z | ova-bari-video-finishing | showrunner | EVIDENCE-disable-blocks rollup FAIL; G0 day count still missing; G0.5 still BLOCKED |
+| 2026-12-20T02:16:29Z | ova-bari-video-finishing | showrunner | Author: “hima ara bolor anhrajesht qaylery arag!!!”; necessary legal step is intake; G0/G0.5 still BLOCKED; finishing held |
+| 2026-12-20T02:17:00Z | ova-bari-video-finishing | showrunner | EVIDENCE-necessary-steps rollup FAIL; G0 day count still missing; G0.5 still BLOCKED |
