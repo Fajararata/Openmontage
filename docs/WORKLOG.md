@@ -37,3 +37,5 @@
 | 2026-12-20T02:16:00Z | ova-bari-video-finishing | showrunner | EVIDENCE-disable-blocks rollup FAIL; G0 day count still missing; G0.5 still BLOCKED |
 | 2026-12-20T02:16:29Z | ova-bari-video-finishing | showrunner | Author: “hima ara bolor anhrajesht qaylery arag!!!”; necessary legal step is intake; G0/G0.5 still BLOCKED; finishing held |
 | 2026-12-20T02:17:00Z | ova-bari-video-finishing | showrunner | EVIDENCE-necessary-steps rollup FAIL; G0 day count still missing; G0.5 still BLOCKED |
+| 2026-12-20T02:18:08Z | ova-bari-video-finishing | showrunner | Author: “next /autopilot” citing EVIDENCE-superpowers.md; no open PR; push blocked; G0/G0.5 still BLOCKED |
+| 2026-12-20T02:19:00Z | ova-bari-video-finishing | showrunner | EVIDENCE-autopilot-next rollup FAIL; cited superpowers rollup FAIL; no open PR |

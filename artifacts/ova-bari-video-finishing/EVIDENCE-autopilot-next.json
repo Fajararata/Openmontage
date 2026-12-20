@@ -1,0 +1,93 @@
+{
+  "task_id": "ova-bari-video-finishing",
+  "timestamp": "2026-12-20T02:18:08Z",
+  "author_invocation_verbatim": "next /autopilot @artifacts/ova-bari-video-finishing/EVIDENCE-superpowers.md",
+  "seat": "showrunner",
+  "verdict_language": "SELF-CHECK — not PASS",
+  "rows": [
+    {
+      "criterion": "1 G0 recorded: WANT OBSTACLE A->B budget class day count",
+      "command": "grep -nE 'Named WANT|Named OBSTACLE|Named state change|Budget class|Day count|G0 status' projects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md",
+      "output_hash": "809259b2fbca7b8e93b89a22ecae4dfa75b657af561c289c234e99288ce6d809",
+      "output": "exit=0\n42:Budget class `S` remains recorded. This turn asks for the next step, invokes `/autopilot`, and cites `EVIDENCE-superpowers.md`. Day count was not supplied. No evidence path was supplied. The word `waiver` was not used. Publication intent remains `N`. Autopilot cannot open or merge a pull request while GitHub credentials are absent and no open pull request exists for this head. The cited superpowers evidence is dated 2026-12-17T16:24:07Z; its rollup is `FAIL`. Downstream picture steps stay held. Gate order stays fixed. Existing polish renders may be shown only as preview. They are not a verified final.\n53:| Named WANT | The accused wants the court to recognize his agency and hear him as a person rather than read him as evidence. |\n54:| Named OBSTACLE | The court’s measuring apparatus, officers, witnesses, and ruler convert wrist threads into a verdict while the hidden operator watches from the woodwork. |\n55:| Named state change A→B | A man enters as an isolated object controlled by one wine thread; contact from the older witness reveals that the thread binds every rank, and the final apparatus exposes the court itself as a puppet. |\n56:| Budget class (S / M / L) | S — author text `S` at 2026-12-20T02:07:35Z |\n57:| Day count | MISSING — still unselected |\n59:**G0 status: BLOCKED.** Day count is still absent.\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "2 G0.5 rights closed",
+      "command": "grep -nE 'G0.5 status|Sync license|Master-use license|Likeness / artist|Source-generation|Publication intent|Location release|Minors|Drone|Insurance' projects/ova-bari-final-polish/artifacts/G0.5-RIGHTS.md",
+      "output_hash": "aa10b5b51981534146c2b7e2f40118dd6969212cd90b537b085434ef904ecf2d",
+      "output": "exit=0\n17:This turn records `next`, `/autopilot`, and a citation of `EVIDENCE-superpowers.md`. The statement supplies no evidence path and does not use the word `waiver`. Publication intent remains `N`.\n21:| Sync license | `next /autopilot` | REQUEST RECORDED — no evidence path; waiver word not used |\n22:| Master-use license | `next /autopilot` + `OVA-BARI-SYNC-48k24.wav` | REQUEST RECORDED — no evidence path; waiver word not used |\n23:| Location release | `next /autopilot` | REQUEST RECORDED — no evidence path; waiver word not used |\n24:| Likeness / artist agreement | `next /autopilot` | REQUEST RECORDED — no evidence path; waiver word not used |\n25:| Minors permission | `next /autopilot` | REQUEST RECORDED — no evidence path; waiver word not used |\n26:| Drone permit | `next /autopilot` | REQUEST RECORDED — no evidence path; waiver word not used |\n27:| Insurance | `next /autopilot` | REQUEST RECORDED — no evidence path; waiver word not used |\n28:| Source-generation / AI distribution rights | `next /autopilot` | REQUEST RECORDED — no evidence path; waiver word not used |\n29:| Publication intent | N (prior author text 2026-12-19T23:55:40Z) | RECORDED N — this turn did not change publication |\n31:**G0.5 status: BLOCKED.** The next/autopilot request is recorded. Each row still lacks a real existing path or the explicit word `waiver`. This statement is not a studio mp4/wav/zip write waiver.\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "3 Magnific connected",
+      "command": "python3 mcp.json servers + GetDynamicTools pattern magnific",
+      "output_hash": "e0e196bf9fa7f999c8315f429244ec7111608cf4370aa44ec980a15f694119bf",
+      "output": "exit=0\nservers=ace-studio,audio-mixing-mastering,local-fleet,logic-pro\nmagnific_present=False\nGetDynamicTools pattern magnific: no magnific namespace\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "4 Write policy for delivery",
+      "command": "grep -nE 'waiver|write|autopilot' projects/ova-bari-final-polish/artifacts/APPROVALS.md artifacts/ova-bari-video-finishing/BRIEF.md | tail -20",
+      "output_hash": "7fabb9f786cbac8844019df49b6521b330de5234c4f252d9ab8135b7844a26e9",
+      "output": "exit=0\nprojects/ova-bari-final-polish/artifacts/APPROVALS.md:78:| G0 CURRENT INTAKE | `artifacts/showrunner/BRIEF.md` | author | BLOCKED — day count still missing; budget class S recorded | 2026-12-20T02:18:08Z | Author: “next /autopilot @artifacts/ova-bari-video-finishing/EVIDENCE-superpowers.md”; no day count supplied |\nprojects/ova-bari-final-polish/artifacts/APPROVALS.md:79:| G0.5 CURRENT RIGHTS | `artifacts/G0.5-RIGHTS.md` | author | BLOCKED — next/autopilot request recorded; no real path or explicit waiver | 2026-12-20T02:18:08Z | Autopilot has no open pull request; path and waiver word absent; publication remains N |\nartifacts/ova-bari-video-finishing/BRIEF.md:6:**Studio director:** routing only — no PASS, no media write, no shell  \nartifacts/ova-bari-video-finishing/BRIEF.md:12:Author invoked a **stack** in one message: `/swarm-orchestration`, `/video-finishing` (×2), `/using-superpowers`, `/autopilot`, `/video-edit`, `/studio-director`, `/agents`, `/video-director`. All are routed under the **fixed music-video gate order** (G0 → G0.5 → G1 … G12) for **Ո՞վ ա բարի** on `cursor/ova-bari-final-polish`. This is **not trivial** (gates, rights, policy blocks, swarm tooling gap, Magnific absent, delivery masters).\nartifacts/ova-bari-video-finishing/BRIEF.md:22:| `/video-finishing` | Magnific cloud pipeline (metadata → cut ≤20 s → grade → upscale → deliver) | **No** — G0/G0.5, Magnific MCP, writes blocked; **plan only** below |\nartifacts/ova-bari-video-finishing/BRIEF.md:23:| `/video-edit` | Local ffprobe/ffmpeg | **No** — studio mp4/wav/zip write ban; gate seats **video-edit** / **editorial** not handed off |\nartifacts/ova-bari-video-finishing/BRIEF.md:25:| `video-finishing-orchestrator` (parent seat) | Multi-step finishing + QC remediation when gates allow | **No** — parent may spawn **after** criteria 1–2 + write policy; not before showrunner intake |\nartifacts/ova-bari-video-finishing/BRIEF.md:26:| `/autopilot` | PR merge-ready loop (`gh pr`) | **Out of scope** — no PR merge task in this finishing ask |\nartif",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "5 G2 music lock",
+      "command": "grep -nE 'G2 MUSIC LOCK|Author has not separately locked' projects/ova-bari-final-polish/artifacts/APPROVALS.md",
+      "output_hash": "97f7309ed785ba597f784e85a45d1d1dc7320207b923fa380391ece219da0f14",
+      "output": "exit=0\n11:| G2 MUSIC LOCK | sync WAV | music-sound | EXECUTED. Author has not separately locked the WAV | 2026-12-15 | ASTRA state warning: WAV final status unconfirmed |\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "6 G6 editorial cut-to-grid",
+      "command": "grep -nE 'Cut-to-grid|UNTRACKED_PICKUP|not ready|BEATGRID' projects/ova-bari-final-polish/artifacts/editorial/CUT-LOG.md",
+      "output_hash": "63487f18b433cae575fad0867d46ae5bbead811cefe51d6a213db96e7badc42c",
+      "output": "exit=0\n15:- Cut-to-grid: **not ready**. The measured `artifacts/g2/ASL-BARS.csv` marks shots 02-05 as `UNTRACKED_PICKUP`; shot 01 is `START` without a BEATGRID citation. Several later boundaries are marked `OFF`. The card requires every cut to cite `BEATGRID.csv`.\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "7 Shot 01 repair PASS or waiver",
+      "command": "grep -nE 'Evidence status|PASS issued|SELF-CHECK|FAIL' artifacts/ova-bari-s01-wrist-thread/EVIDENCE.md",
+      "output_hash": "8cb92a67dd7b4f96d955882077e27c13ab7a29b79acd84d3b5aaedb4565465cf",
+      "output": "exit=0\n5:**Evidence status:** **UNVERIFIED — design self-check only**\n6:**PASS issued:** no\n12:## FAIL-intent self-check\n37:**SELF-CHECK — not PASS**\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "8 G10 colour lock",
+      "command": "grep -nE 'G10|show LUT|ACEScct|delivery' projects/ova-bari-final-polish/artifacts/showrunner/SIGN-OFF.md",
+      "output_hash": "cf205dbb8cea84897b488abcc281bf96698d5e94b1096b16657b4caba9082a22",
+      "output": "exit=1\n",
+      "verdict": "UNVERIFIED"
+    },
+    {
+      "criterion": "9 Magnific finishing ops feasible",
+      "command": "python3 stat polish preview sizes",
+      "output_hash": "33eeda43c35280b38dccfdd2d6e46e1c27a99e85bb6befc543501a73a6a2ac26",
+      "output": "exit=0\n1080p 181923068\n4k 993481685\n1080p_le_200mb True\n4k_le_200mb False\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "10 G11 QC + G12",
+      "command": "grep -nE 'G0|G0.5|G8|G12|withheld|BLOCKED' projects/ova-bari-final-polish/artifacts/showrunner/SIGN-OFF.md",
+      "output_hash": "5d852c427253f1d4c2894388de6e9d447f2bcfb3b63df41ca3f9f527b1941f71",
+      "output": "exit=0\n1:# SIGN-OFF — G12\n5:Sign-off is withheld.\n9:| G0 | BLOCKED | Day count still missing; budget class S recorded |\n10:| G0.5 | BLOCKED | Next/autopilot request recorded; real path and waiver word still absent |\n11:| G8 | BLOCKED | Valid timed G1 and G4 sign-offs are absent; formal picture lock is false |\n12:| G12 | BLOCKED | Earlier gates and approvals are incomplete |\n17:2. Supply a real document path or an explicit waiver for each G0.5 row.\n19:4. Record formal G8 only after those rows are valid.\n20:5. Re-run independent verification before G12 sign-off.\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "11 Independent QI verify",
+      "command": "python3 QI file listing",
+      "output_hash": "b2e2125a8b2dd01e350d72666030364f676bf9e744bd306e3e19b3b609b4080d",
+      "output": "exit=0\nqi_files []\ncandidate_build_logs []\nqi_forbidden_until_candidate_master_build_log True\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "12 No false final label",
+      "command": "grep -nE 'PREVIEW ONLY|not a verified final|Polish MP4' projects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md artifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md",
+      "output_hash": "37414a013448f4cfb541d72d3f9c875999b5fda2629b4abe597e537042e6aec3",
+      "output": "exit=0\nprojects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md:42:Budget class `S` remains recorded. This turn asks for the next step, invokes `/autopilot`, and cites `EVIDENCE-superpowers.md`. Day count was not supplied. No evidence path was supplied. The word `waiver` was not used. Publication intent remains `N`. Autopilot cannot open or merge a pull request while GitHub credentials are absent and no open pull request exists for this head. The cited superpowers evidence is dated 2026-12-17T16:24:07Z; its rollup is `FAIL`. Downstream picture steps stay held. Gate order stays fixed. Existing polish renders may be shown only as preview. They are not a verified final.\nprojects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md:73:| Polish MP4 labeling | PREVIEW ONLY; may not be labeled final |\nprojects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md:77:| Show final version | PREVIEW ONLY — verified final requires G12 and independent verify |\nartifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md:35:Existing polish renders may be shown only as preview. They are not a verified final.\n",
+      "verdict": "PARTIAL"
+    }
+  ]
+}
