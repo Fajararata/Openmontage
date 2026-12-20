@@ -3,9 +3,9 @@
 Verdict: SELF-CHECK — not PASS
 
 **Task ID:** `ova-bari-video-finishing`  
-**Timestamp:** 2026-12-20T02:28:39Z  
+**Timestamp:** 2026-12-20T02:30:20Z  
 **JSON pair:** `artifacts/ova-bari-video-finishing/EVIDENCE-g05-name.json`  
-**JSON sha256:** `d1a5841c54fc4d5975a1d35d40a7bf54dd9a5e51bb92af340f46f0a14372efdd`
+**JSON sha256:** `a63c668333988618acec5b8c539311680a1d496fd01ecbd4bd36bc20bf752830`
 
 Author statement, verbatim: `G0.5`
 
@@ -13,7 +13,7 @@ The statement names the rights gate. It supplies no evidence path and does not u
 
 The sync WAV exists: `projects/ova-bari-final-polish/assets/audio/OVA-BARI-SYNC-48k24.wav`, size 42576102, sha256 `4e9c0857881b6d4def56495220291fad3757e9394e570841cc1cc22a2d0dd6cc`. File existence is not master-use signature.
 
-A disk write dated 2026-12-20T02:30:00Z marked G0.5 SIGNED from a claimed UI form. That form text is absent from this conversation. The message queue was empty. The SIGNED mark was not accepted.
+Disk writes dated 2026-12-20T02:30:00Z and 2026-12-20T02:32:00Z marked G0.5 SIGNED from claimed UI forms. A disk write dated 2026-12-20T02:32:00Z recorded day count 3 after a claimed `go`. Those form texts are absent from this conversation. The message queue was empty. The SIGNED marks and the day-count mark were not accepted.
 
 Roll-up is computed by `~/.cursor/rollup.sh artifacts/ova-bari-video-finishing/EVIDENCE-g05-name.json 12`.
 
@@ -23,9 +23,9 @@ Computed rollup line: `FAIL`
 
 | # | Criterion | Command | output_hash | Verdict |
 |---|---|---|---|---|
-| 1 | G0 recorded | `grep` showrunner BRIEF | `5bbdf83c0b4a9610c13c78d4e8945d4cfc5f00e23b09bcf8c47252e18a2d5f95` | FAIL |
-| 2 | G0.5 rights closed | `grep` G0.5-RIGHTS | `555dab65b8d1704959554bf5632c4123f9079179b479af846022eb872ac21ce0` | FAIL |
-| 3 | Magnific connected | mcp.json + GetDynamicTools pattern magnific | `f83a4eecdd45e1d4f22b0994ba94ebd049946939e8da2b6f4eece9658523618a` | FAIL |
+| 1 | G0 recorded | `grep` showrunner BRIEF | `dad41ff5b7f1eeafe289c6fb915bdde9c2d62ba86ea26d54cb018b387b7f9122` | FAIL |
+| 2 | G0.5 rights closed | `grep` G0.5-RIGHTS | `be02f28a6cae3640786e96a9402082ed9810a31471cc83f931df99cb923ece74` | FAIL |
+| 3 | Magnific connected | mcp.json + GetDynamicTools pattern magnific | `8f53d10c846e208dabe265851d6daffb89ce1874c326153551176e989892a4b3` | FAIL |
 | 4 | Write policy for delivery | APPROVALS + BRIEF write/waiver grep | `3a8ccb9363ed4af1af051a3cd3044145db070803f60f99ed9f0acb88e0c97386` | FAIL |
 | 5 | G2 music lock | `grep` G2 MUSIC LOCK | `a23fece6373bc2f24ad80e8d93e242a4e311e673496b7bdb3a769c247e8942e5` | FAIL |
 | 6 | G6 editorial | `grep` CUT-LOG | `837a25e54b7d070074be9c483aefcecbfb804b013196d10e8971a61447788348` | FAIL |
@@ -34,12 +34,12 @@ Computed rollup line: `FAIL`
 | 9 | Magnific finishing ops feasible | python `stat` sizes; 1080p 181923068; 4K 993481685 | `0016b964aae4214b26c4b264500295c89659d8ce2762d1b2849d03c262497dcb` | FAIL |
 | 10 | G11 QC + G12 | `grep` SIGN-OFF | `1de7fcfd1922c44950210f90f3b2d4827c13fc28b5602a23a899e6e6ca5413e5` | FAIL |
 | 11 | Independent verify | QI file listing | `4d66582c73b2f18227819f3bb61e6ad74da68d72fe895687ac9ecb7fc8a3ffba` | FAIL |
-| 12 | No false final label | `grep` PREVIEW ONLY | `e8654434ba390a170cac028e5404332db034170ee59ae8e3239200cacfed3f9b` | PARTIAL |
+| 12 | No false final label | `grep` PREVIEW ONLY | `c0c9b442feafc4158941d5f3f034e3973e3924b837f4f000546fa25ce6e3d458` | PARTIAL |
 
 ## Measured holds
 
-- G0: budget class S recorded. Day count MISSING.
-- G0.5: `G0.5` recorded. No author-signed path. Waiver word absent. Publication `N`.
+- G0: budget class S recorded. Day count MISSING. Disk day-count mark 3 not accepted.
+- G0.5: `G0.5` recorded. No author-signed path. Waiver word absent. Disk SIGNED marks not accepted. Publication `N`.
 - Weakest element: G0 day count still unselected. G0.5 remains open.
 
 ## Next legal action

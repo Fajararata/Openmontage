@@ -47,8 +47,8 @@ Sync WAV (parent-measured, author **not** locked as final): 48 kHz 24-bit, 147.8
 
 | Block | Status |
 |-------|--------|
-| G0 | **BLOCKED** — WANT, OBSTACLE, A→B, budget class, day count not author-supplied; “go” did not close G0 |
-| G0.5 | **BLOCKED** — author text `G0.5` names the gate; path and waiver word still absent; a disk SIGNED mark was not accepted |
+| G0 | **BLOCKED** — WANT, OBSTACLE, A→B and budget class `S` are recorded; day count is still missing; a disk day-count mark of 3 was not accepted |
+| G0.5 | **BLOCKED** — author text `G0.5` names the gate; path and waiver word still absent; later disk SIGNED marks were not accepted |
 | Magnific MCP | **Absent** from tool catalog; `~/.cursor/mcp.json` has logic-pro, ace-studio, audio-mixing-mastering, local-fleet only |
 | Studio media write | **Blocked** — mp4 / wav / zip write probe rejected by policy |
 | Verified final master | **None** — do not label polish or ASTRA MP4 as verified final |
