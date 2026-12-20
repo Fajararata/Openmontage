@@ -28,6 +28,10 @@ Not supplied: a day count, a real rights evidence path, or an explicit waiver.
 
 File existence is not master-use signature.
 
+## G2 lock
+
+A disk write dated 2026-12-20T02:34:00Z claimed author lock of `OVA-BARI-SYNC-48k24.wav`. That text is absent from this conversation. The claimed lock is not accepted. G2 remains UNLOCKED.
+
 ## Video-finishing hold
 
 `video_finishing_may_start = no`.
@@ -37,5 +41,5 @@ Existing polish renders may be shown only as preview. They are not a verified fi
 Quality Inspector was not spawned.
 
 Evidence pair: `artifacts/ova-bari-video-finishing/EVIDENCE-g05-name.md` and `EVIDENCE-g05-name.json`.
-JSON sha256: `a63c668333988618acec5b8c539311680a1d496fd01ecbd4bd36bc20bf752830`.
+JSON sha256: `cf41dd3a2302ed17c8e2546a6b50d6a3558364fecb54ee5d9834ccc074293688`.
 Computed rollup: `FAIL`.

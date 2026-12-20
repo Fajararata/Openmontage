@@ -1,6 +1,6 @@
 {
   "task_id": "ova-bari-video-finishing",
-  "timestamp": "2026-12-20T02:30:20Z",
+  "timestamp": "2026-12-20T02:31:20Z",
   "author_invocation_verbatim": "G0.5",
   "seat": "showrunner",
   "verdict_language": "SELF-CHECK — not PASS",
@@ -11,12 +11,13 @@
   },
   "signed_disk_mark_accepted": false,
   "day_count_disk_mark_accepted": false,
+  "g2_disk_lock_accepted": false,
   "rows": [
     {
       "criterion": "1 G0 recorded: WANT OBSTACLE A->B budget class day count",
       "command": "grep -nE 'Named WANT|Named OBSTACLE|Named state change|Budget class|Day count|G0 status' projects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md",
-      "output_hash": "dad41ff5b7f1eeafe289c6fb915bdde9c2d62ba86ea26d54cb018b387b7f9122",
-      "output": "58:Budget class `S` remains recorded. This turn records `G0.5` as a gate name. Day count was not supplied. No evidence path was supplied. The word `waiver` was not used. Publication intent remains `N`. Disk rows that marked G0.5 SIGNED at 2026-12-20T02:30:00Z and 2026-12-20T02:32:00Z were not accepted: this conversation's author text is `G0.5` only, and the message queue is empty. A disk day-count mark of 3 dated 2026-12-20T02:32:00Z was not accepted because that form text and a `go` message are absent from this conversation. Gate order and the write ban still take precedence. Quality Inspector stays unspawned because no candidate-master BUILD-LOG exists. Downstream picture steps stay held. Existing polish renders may be shown only as preview. They are not a verified final.\n69:| Named WANT | The accused wants the court to recognize his agency and hear him as a person rather than read him as evidence. |\n70:| Named OBSTACLE | The court’s measuring apparatus, officers, witnesses, and ruler convert wrist threads into a verdict while the hidden operator watches from the woodwork. |\n71:| Named state change A→B | A man enters as an isolated object controlled by one wine thread; contact from the older witness reveals that the thread binds every rank, and the final apparatus exposes the court itself as a puppet. |\n72:| Budget class (S / M / L) | S — author text `S` at 2026-12-20T02:07:35Z |\n73:| Day count | MISSING — still unselected |\n75:**G0 status: BLOCKED.** Day count is still absent.\n",
+      "output_hash": "0f4736e0f16aefe5be4b15ad31c55d82812ec6d3705dcd799f528a2bb3eed9e1",
+      "output": "58:Budget class `S` remains recorded. This turn records `G0.5` as a gate name. Day count was not supplied. No evidence path was supplied. The word `waiver` was not used. Publication intent remains `N`. Disk rows that marked G0.5 SIGNED at 2026-12-20T02:30:00Z and 2026-12-20T02:32:00Z were not accepted: this conversation's author text is `G0.5` only, and the message queue is empty. A disk day-count mark of 3 dated 2026-12-20T02:32:00Z was not accepted because that form text and a `go` message are absent from this conversation. A disk G2 lock dated 2026-12-20T02:34:00Z was not accepted because that lock text is absent from this conversation. Gate order and the write ban still take precedence. Quality Inspector stays unspawned because no candidate-master BUILD-LOG exists. Downstream picture steps stay held. Existing polish renders may be shown only as preview. They are not a verified final.\n69:| Named WANT | The accused wants the court to recognize his agency and hear him as a person rather than read him as evidence. |\n70:| Named OBSTACLE | The court’s measuring apparatus, officers, witnesses, and ruler convert wrist threads into a verdict while the hidden operator watches from the woodwork. |\n71:| Named state change A→B | A man enters as an isolated object controlled by one wine thread; contact from the older witness reveals that the thread binds every rank, and the final apparatus exposes the court itself as a puppet. |\n72:| Budget class (S / M / L) | S — author text `S` at 2026-12-20T02:07:35Z |\n73:| Day count | MISSING — still unselected |\n75:**G0 status: BLOCKED.** Day count is still absent.\n",
       "verdict": "FAIL"
     },
     {
@@ -43,8 +44,8 @@
     {
       "criterion": "5 G2 music lock",
       "command": "grep -nE 'G2 MUSIC LOCK|Author has not separately locked' projects/ova-bari-final-polish/artifacts/APPROVALS.md",
-      "output_hash": "a23fece6373bc2f24ad80e8d93e242a4e311e673496b7bdb3a769c247e8942e5",
-      "output": "11:| G2 MUSIC LOCK | sync WAV | music-sound | EXECUTED. Author has not separately locked the WAV | 2026-12-15 | ASTRA state warning: WAV final status unconfirmed |\n",
+      "output_hash": "726cdbe4dc369ab20d57f325c84364e8ba8300030f64c083fd1dd0d0f6a86b9c",
+      "output": "11:| G2 MUSIC LOCK | sync WAV | music-sound | EXECUTED. Author has not separately locked the WAV | 2026-12-15 | ASTRA state warning: WAV final status unconfirmed |\n12:| G2 MUSIC LOCK | `OVA-BARI-SYNC-48k24.wav` | author | NOT ACCEPTED | 2026-12-20T02:34:00Z | Disk row claimed “G2 lock — OVA-BARI-SYNC-48k24.wav final master».”; text absent from this conversation; recorded sha256 did not match measured file |\n",
       "verdict": "FAIL"
     },
     {
@@ -92,8 +93,8 @@
     {
       "criterion": "12 No false final label",
       "command": "grep -nE 'PREVIEW ONLY|not a verified final|Polish MP4' projects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md artifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md",
-      "output_hash": "c0c9b442feafc4158941d5f3f034e3973e3924b837f4f000546fa25ce6e3d458",
-      "output": "projects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md:58:Budget class `S` remains recorded. This turn records `G0.5` as a gate name. Day count was not supplied. No evidence path was supplied. The word `waiver` was not used. Publication intent remains `N`. Disk rows that marked G0.5 SIGNED at 2026-12-20T02:30:00Z and 2026-12-20T02:32:00Z were not accepted: this conversation's author text is `G0.5` only, and the message queue is empty. A disk day-count mark of 3 dated 2026-12-20T02:32:00Z was not accepted because that form text and a `go` message are absent from this conversation. Gate order and the write ban still take precedence. Quality Inspector stays unspawned because no candidate-master BUILD-LOG exists. Downstream picture steps stay held. Existing polish renders may be shown only as preview. They are not a verified final.\nprojects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md:89:| Polish MP4 labeling | PREVIEW ONLY; may not be labeled final |\nprojects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md:93:| Show final version | PREVIEW ONLY — verified final requires G12 and independent verify |\nprojects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md:100:| Final edited and polished show | PREVIEW ONLY — existing `OVA-BARI-POLISH-1080p.mp4` 181923068 bytes; new master write held |\nartifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md:36:Existing polish renders may be shown only as preview. They are not a verified final.\n",
+      "output_hash": "4f88a54576dd84cbde8b3c06e7e83ee58074c0218f0ed2d91163c28de813ece7",
+      "output": "projects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md:58:Budget class `S` remains recorded. This turn records `G0.5` as a gate name. Day count was not supplied. No evidence path was supplied. The word `waiver` was not used. Publication intent remains `N`. Disk rows that marked G0.5 SIGNED at 2026-12-20T02:30:00Z and 2026-12-20T02:32:00Z were not accepted: this conversation's author text is `G0.5` only, and the message queue is empty. A disk day-count mark of 3 dated 2026-12-20T02:32:00Z was not accepted because that form text and a `go` message are absent from this conversation. A disk G2 lock dated 2026-12-20T02:34:00Z was not accepted because that lock text is absent from this conversation. Gate order and the write ban still take precedence. Quality Inspector stays unspawned because no candidate-master BUILD-LOG exists. Downstream picture steps stay held. Existing polish renders may be shown only as preview. They are not a verified final.\nprojects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md:93:| Polish MP4 labeling | PREVIEW ONLY; may not be labeled final |\nprojects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md:97:| Show final version | PREVIEW ONLY — verified final requires G12 and independent verify |\nprojects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md:104:| Final edited and polished show | PREVIEW ONLY — existing `OVA-BARI-POLISH-1080p.mp4` 181923068 bytes; new master write held |\nartifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md:40:Existing polish renders may be shown only as preview. They are not a verified final.\n",
       "verdict": "PARTIAL"
     }
   ]
