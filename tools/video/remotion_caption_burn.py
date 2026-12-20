@@ -40,6 +40,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from lib.ffmpeg_filter import subtitles_filter_path
 from lib.paths import REPO_ROOT
 from tools.base_tool import (
     BaseTool,
@@ -586,7 +587,7 @@ class RemotionCaptionBurn(BaseTool):
             with os.fdopen(tmp_fd, "w", encoding="utf-8") as handle:
                 handle.write("\n".join(srt_lines))
             # Escape path for FFmpeg subtitles filter (Windows colon issue)
-            srt_escaped = str(tmp_srt).replace("\\", "/").replace(":", "\\:")
+            srt_escaped = subtitles_filter_path(tmp_srt)
 
             cmd = [
                 "ffmpeg", "-y",
