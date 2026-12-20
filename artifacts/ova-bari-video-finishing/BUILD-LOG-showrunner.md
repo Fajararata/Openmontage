@@ -5,34 +5,34 @@ Verdict: SELF-CHECK — not PASS
 **Task ID:** `ova-bari-video-finishing`  
 **Seat:** showrunner  
 **Gate:** G0 + G0.5  
-**Timestamp:** 2026-12-20T02:18:08Z
+**Timestamp:** 2026-12-20T02:19:21Z
 
 ## Intake recorded
 
-Author statement this turn, verbatim: `next /autopilot @artifacts/ova-bari-video-finishing/EVIDENCE-superpowers.md`.
+Author statement, verbatim: `/verification-quality`.
+
+Author statement this turn, verbatim: `/usingsuperpowers`.
 
 Budget class `S` remains recorded.
 
 Not supplied: a day count, a real rights evidence path, or an explicit waiver.
 
-## Autopilot pass
+## Skill routing
 
-| Check | Result |
+| Invocation | Recorded ruling |
 |---|---|
-| Open pull requests for `RolandGasparyan:cursor/ova-bari-final-polish` | `[]` |
-| `gh auth status` | not logged into any GitHub hosts |
-| `git push -u origin cursor/ova-bari-final-polish` | exit 128; could not read Username |
-| Active subscriptions | none |
-| Cited evidence | `EVIDENCE-superpowers.md` sha256 `37dd036d42da1901388e11944affa7a26efaeed2357c0cd239969b491da4447e`; JSON rollup `FAIL` |
+| `/usingsuperpowers` | Skill check recorded. Gate order stays fixed. |
+| `/verification-quality` | Shipped command is `npx ruflo@3.80.0 analyze diff HEAD~1 --risk`. That command was started and had not returned output at record time. |
+| Quality Inspector | Not spawned. No candidate-master BUILD-LOG. |
+| Production seats | Not handed off. |
 
-No merge conflict, review thread, or CI check can be triaged because no open pull request exists and the branch cannot be pushed.
+Existing polish renders may be shown only as preview. They are not a verified final.
 
 ## Video-finishing hold
 
 `video_finishing_may_start = no`.
 `swarm_may_start = no`.
 
-Existing polish renders may be shown only as preview. They are not a verified final.
-
-Evidence pair: `artifacts/ova-bari-video-finishing/EVIDENCE-autopilot-next.md` and `EVIDENCE-autopilot-next.json`.
+Evidence pair: `artifacts/ova-bari-video-finishing/EVIDENCE-usingsuperpowers.md` and `EVIDENCE-usingsuperpowers.json`.
 Computed rollup: `FAIL`.
+Ruflo analyze: still running at evidence time; no risk output.

@@ -39,3 +39,5 @@
 | 2026-12-20T02:17:00Z | ova-bari-video-finishing | showrunner | EVIDENCE-necessary-steps rollup FAIL; G0 day count still missing; G0.5 still BLOCKED |
 | 2026-12-20T02:18:08Z | ova-bari-video-finishing | showrunner | Author: “next /autopilot” citing EVIDENCE-superpowers.md; no open PR; push blocked; G0/G0.5 still BLOCKED |
 | 2026-12-20T02:19:00Z | ova-bari-video-finishing | showrunner | EVIDENCE-autopilot-next rollup FAIL; cited superpowers rollup FAIL; no open PR |
+| 2026-12-20T02:19:21Z | ova-bari-video-finishing | showrunner | Author: “/verification-quality” and “/usingsuperpowers”; G0/G0.5 still BLOCKED; QI not spawned; finishing held |
+| 2026-12-20T02:20:00Z | ova-bari-video-finishing | showrunner | EVIDENCE-usingsuperpowers rollup FAIL; ruflo analyze still running; G0 day count still missing |
