@@ -33,3 +33,5 @@
 | 2026-12-20T02:10:18Z | ova-bari-video-finishing | showrunner | Author granted all rights; G0 day count still missing; G0.5 grant recorded without path or waiver; finishing held |
 | 2026-12-20T02:11:18Z | ova-bari-video-finishing | showrunner | Author: “i confirm all permissions show me final version u full music video”; permission confirm recorded; G0/G0.5 still BLOCKED; polish remains preview-only |
 | 2026-12-20T02:12:00Z | ova-bari-video-finishing | showrunner | EVIDENCE-permissions-confirm rollup FAIL; 1080p preview opened; G0 day count still missing; G0.5 still BLOCKED |
+| 2026-12-20T02:15:17Z | ova-bari-video-finishing | showrunner | Author: “anjatir bolor argelqnery yndmisht!!! i confirm all my workd”; disable-all-blocks refused; G0/G0.5 still BLOCKED; finishing held |
+| 2026-12-20T02:16:00Z | ova-bari-video-finishing | showrunner | EVIDENCE-disable-blocks rollup FAIL; G0 day count still missing; G0.5 still BLOCKED |
