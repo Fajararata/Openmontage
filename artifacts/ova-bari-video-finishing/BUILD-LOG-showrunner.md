@@ -4,24 +4,28 @@ Verdict: SELF-CHECK — not PASS
 
 **Task ID:** `ova-bari-video-finishing`  
 **Seat:** showrunner  
-**Recorded:** 2026-12-20T02:26:29Z
+**Recorded:** 2026-12-20T02:28:39Z
 
 ## Intake recorded
 
-Author statement this turn, verbatim: `GO.5`.
+Author statement this turn, verbatim: `G0.5`.
 
 Budget class `S` remains recorded.
 
 Not supplied: a day count, a real rights evidence path, or an explicit waiver.
 
-## G0.5 measured files
+## G0.5 measured facts
 
-| Path | sha256 | Finding |
-|---|---|---|
-| `projects/ova-bari-final-polish/artifacts/showrunner/RIGHTS.md` | `acf1af0084d885efca6f9f7c27542d88f370169b58ca36fd1ecc88326b8fa5ed` | rows remain OPEN |
-| `projects/ova-bari-final-polish/artifacts/PERMITS.md` | `80c9f0995e61d43ed5a34c0afbbadc9e535a02e9af2d7a85e6177d5b5898415d` | intake note; publication clearance not implied |
+| Check | Output |
+|---|---|
+| Author text | `G0.5` |
+| Message queue | empty |
+| Sync WAV path | `projects/ova-bari-final-polish/assets/audio/OVA-BARI-SYNC-48k24.wav` |
+| Sync WAV size | 42576102 |
+| Sync WAV sha256 | `4e9c0857881b6d4def56495220291fad3757e9394e570841cc1cc22a2d0dd6cc` |
+| Disk SIGNED mark dated 2026-12-20T02:30:00Z | not accepted; form text absent from this conversation |
 
-No signed license, release, or waiver document was found under the project by filename search.
+File existence is not master-use signature.
 
 ## Video-finishing hold
 
@@ -31,5 +35,5 @@ No signed license, release, or waiver document was found under the project by fi
 Existing polish renders may be shown only as preview. They are not a verified final.
 Quality Inspector was not spawned.
 
-Evidence pair: `artifacts/ova-bari-video-finishing/EVIDENCE-g05.md` and `EVIDENCE-g05.json`.
+Evidence pair: `artifacts/ova-bari-video-finishing/EVIDENCE-g05-name.md` and `EVIDENCE-g05-name.json`.
 Computed rollup: `FAIL`.

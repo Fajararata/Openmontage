@@ -47,3 +47,5 @@
 | 2026-12-20T02:25:30Z | ova-bari-video-finishing | showrunner | EVIDENCE-final-autopilot rollup FAIL; preview only; G0 day count still missing |
 | 2026-12-20T02:26:29Z | ova-bari-video-finishing | showrunner | Author: “GO.5”; gate name recorded; no path or waiver; G0 day count still missing; G0.5 still BLOCKED |
 | 2026-12-20T02:27:00Z | ova-bari-video-finishing | showrunner | EVIDENCE-g05 rollup FAIL; G0.5 still BLOCKED; G0 day count still missing |
+| 2026-12-20T02:28:39Z | ova-bari-video-finishing | showrunner | Author: “G0.5”; gate name recorded; disk SIGNED mark not accepted; path and waiver still absent; G0 day count still missing |
+| 2026-12-20T02:29:10Z | ova-bari-video-finishing | showrunner | EVIDENCE-g05-name rollup FAIL; G0.5 still BLOCKED; G0 day count still missing |
