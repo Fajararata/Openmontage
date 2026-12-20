@@ -1,0 +1,99 @@
+{
+  "task_id": "ova-bari-video-finishing",
+  "timestamp": "2026-12-20T02:33:20Z",
+  "author_invocation_verbatim": "waiver",
+  "seat": "showrunner",
+  "verdict_language": "SELF-CHECK — not PASS",
+  "wav": {
+    "path": "projects/ova-bari-final-polish/assets/audio/OVA-BARI-SYNC-48k24.wav",
+    "size": 42576102,
+    "sha256": "4e9c0857881b6d4def56495220291fad3757e9394e570841cc1cc22a2d0dd6cc"
+  },
+  "g05_closed": false,
+  "rows": [
+    {
+      "criterion": "1 G0 recorded: WANT OBSTACLE A->B budget class day count",
+      "command": "grep -nE 'Named WANT|Named OBSTACLE|Named state change|Budget class|Day count|G0 status' projects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md",
+      "output_hash": "a040836a15da3651818f04faf4e3b5cc8360f8a084a066d75b7c859a59b4cb1d",
+      "output": "60:Budget class `S` remains recorded. This turn records `waiver`. Day count was not supplied. The G0.5 template requires, for each row, SIGNED Y/N plus a document path or waiver. This statement does not name the rows and does not supply SIGNED Y/N. Master-use still requires the exact WAV filename. Publication intent remains `N`. A single unbound `waiver` is not applied to every row. It is not a studio mp4/wav/zip write waiver. Disk rows that marked G0.5 SIGNED at 2026-12-20T02:30:00Z and 2026-12-20T02:32:00Z were not accepted. A disk day-count mark of 3 dated 2026-12-20T02:32:00Z was not accepted. A disk G2 lock dated 2026-12-20T02:34:00Z was not accepted. Gate order and the write ban still take precedence. Quality Inspector stays unspawned because no candidate-master BUILD-LOG exists. Downstream picture steps stay held. Existing polish renders may be shown only as preview. They are not a verified final.\n71:| Named WANT | The accused wants the court to recognize his agency and hear him as a person rather than read him as evidence. |\n72:| Named OBSTACLE | The court’s measuring apparatus, officers, witnesses, and ruler convert wrist threads into a verdict while the hidden operator watches from the woodwork. |\n73:| Named state change A→B | A man enters as an isolated object controlled by one wine thread; contact from the older witness reveals that the thread binds every rank, and the final apparatus exposes the court itself as a puppet. |\n74:| Budget class (S / M / L) | S — author text `S` at 2026-12-20T02:07:35Z |\n75:| Day count | MISSING — still unselected |\n77:**G0 status: BLOCKED.** Day count is still absent.\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "2 G0.5 rights closed",
+      "command": "grep -nE 'G0.5 status|Sync license|Master-use license|Likeness / artist|Source-generation|Publication intent|Location release|Minors|Drone|Insurance' projects/ova-bari-final-polish/artifacts/G0.5-RIGHTS.md",
+      "output_hash": "775c85dbdf511fe5bf0a2592d72d2e9f476c8198ca1934de362c6077cea4baa9",
+      "output": "16:This turn records `waiver`. The template requires, for each row, `SIGNED Y/N` plus a document path or the word `waiver`. This statement does not name the rows. It does not supply `SIGNED Y` or `SIGNED N`. Master-use still requires the exact WAV filename. Publication intent remains `N`.\n22:| Sync license | `waiver` | WAIVER WORD RECORDED — row not named; SIGNED Y/N absent; no evidence path |\n23:| Master-use license | `waiver` | WAIVER WORD RECORDED — exact WAV filename not named this turn; file exists at `projects/ova-bari-final-polish/assets/audio/OVA-BARI-SYNC-48k24.wav` sha256 `4e9c0857881b6d4def56495220291fad3757e9394e570841cc1cc22a2d0dd6cc` |\n24:| Location release | `waiver` | WAIVER WORD RECORDED — row not named; SIGNED Y/N absent; no evidence path |\n25:| Likeness / artist agreement | `waiver` | WAIVER WORD RECORDED — row not named; SIGNED Y/N absent; no evidence path |\n26:| Minors permission | `waiver` | WAIVER WORD RECORDED — row not named; SIGNED Y/N absent; no evidence path |\n27:| Drone permit | `waiver` | WAIVER WORD RECORDED — row not named; SIGNED Y/N absent; no evidence path |\n28:| Insurance | `waiver` | WAIVER WORD RECORDED — row not named; SIGNED Y/N absent; no evidence path |\n29:| Source-generation / AI distribution rights | `waiver` | WAIVER WORD RECORDED — row not named; SIGNED Y/N absent; no evidence path |\n30:| Publication intent | N (prior author text 2026-12-19T23:55:40Z) | RECORDED N — `waiver` is not a Y/N publication attestation |\n32:**G0.5 status: BLOCKED.** `waiver` is recorded. Each required row still lacks a per-row `SIGNED Y/N` plus a named path or a per-row waiver. Master-use still lacks the exact WAV filename in this attestation.\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "3 Magnific connected",
+      "command": "python3 mcp.json servers + GetDynamicTools pattern magnific",
+      "output_hash": "8f53d10c846e208dabe265851d6daffb89ce1874c326153551176e989892a4b3",
+      "output": "servers=['ace-studio', 'audio-mixing-mastering', 'local-fleet', 'logic-pro']\nmagnific_in_mcp=False\nGetDynamicTools pattern magnific: no magnific namespace\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "4 Write policy for delivery",
+      "command": "grep -nE 'waiver|write|G0.5' projects/ova-bari-final-polish/artifacts/APPROVALS.md artifacts/ova-bari-video-finishing/BRIEF.md | tail -20",
+      "output_hash": "3a8ccb9363ed4af1af051a3cd3044145db070803f60f99ed9f0acb88e0c97386",
+      "output": "artifacts/ova-bari-video-finishing/BRIEF.md:53:| Studio media write | **Blocked** — mp4 / wav / zip write probe rejected by policy |\nartifacts/ova-bari-video-finishing/BRIEF.md:63:| 2 | G0.5 rights closed | Sync, master-use (exact WAV name), likeness, source-generation/AI distribution, publication intent signed | `G0.5-RIGHTS.md` + `APPROVALS.md` |\nartifacts/ova-bari-video-finishing/BRIEF.md:65:| 4 | Write policy for delivery | Authorized path to write candidate masters (mp4/wav/zip) or signed studio waiver for a named build seat | Policy probe PASS or waiver in `APPROVALS.md` |\nartifacts/ova-bari-video-finishing/BRIEF.md:68:| 7 | Shot 01 repair | Human plate painter PASS on source plates OR formal hold/waiver in BRIEF | `artifacts/ova-bari-s01-wrist-thread/EVIDENCE.md` or waiver |\nartifacts/ova-bari-video-finishing/BRIEF.md:71:| 10 | G11 QC + G12 | ffprobe, MANIFEST sha256, flash ≤3 Hz, 9:16, captions/waiver, AI-tells if applicable | `qc-g11/*`, `MANIFEST.md` |\nartifacts/ova-bari-video-finishing/BRIEF.md:83:- G0 and G0.5 until author signs intake.\nartifacts/ova-bari-video-finishing/BRIEF.md:84:- Studio **mp4/wav/zip write ban** until policy or waiver — colour-finishing, editorial, and video-edit must not write masters while forbidden.\nartifacts/ova-bari-video-finishing/BRIEF.md:96:| Why | G0 and G0.5 **BLOCKED**; gate order is **fixed** — no mesh may skip intake/rights or advance G2–G12 builds while blocked; studio policy forbids **mp4/wav/zip** writes; shot 01 wrist repair **FAIL** (human plate painter only). |\nartifacts/ova-bari-video-finishing/BRIEF.md:98:| What parallelism **is** legal now | (1) **showrunner** markdown intake G0/G0.5 only; (2) **human plate painter** shot 01 in parallel; (3) author/parent **Magnific MCP** wiring (`/add-plugin`) — tooling only, criterion 3. |\nartifacts/ova-bari-video-finishing/BRIEF.md:99:| May swarm route seats **after** G0+G0.5? | Only when showrunner issues a new HANDOFF following gate order, write policy (criterion 4) is clear, and orchestration tooling actually exists — ",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "5 G2 music lock",
+      "command": "grep -nE 'G2 MUSIC LOCK|Author has not separately locked' projects/ova-bari-final-polish/artifacts/APPROVALS.md",
+      "output_hash": "726cdbe4dc369ab20d57f325c84364e8ba8300030f64c083fd1dd0d0f6a86b9c",
+      "output": "11:| G2 MUSIC LOCK | sync WAV | music-sound | EXECUTED. Author has not separately locked the WAV | 2026-12-15 | ASTRA state warning: WAV final status unconfirmed |\n12:| G2 MUSIC LOCK | `OVA-BARI-SYNC-48k24.wav` | author | NOT ACCEPTED | 2026-12-20T02:34:00Z | Disk row claimed “G2 lock — OVA-BARI-SYNC-48k24.wav final master».”; text absent from this conversation; recorded sha256 did not match measured file |\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "6 G6 editorial cut-to-grid",
+      "command": "grep -nE 'Cut-to-grid|UNTRACKED_PICKUP|not ready|BEATGRID' projects/ova-bari-final-polish/artifacts/editorial/CUT-LOG.md",
+      "output_hash": "837a25e54b7d070074be9c483aefcecbfb804b013196d10e8971a61447788348",
+      "output": "15:- Cut-to-grid: **not ready**. The measured `artifacts/g2/ASL-BARS.csv` marks shots 02-05 as `UNTRACKED_PICKUP`; shot 01 is `START` without a BEATGRID citation. Several later boundaries are marked `OFF`. The card requires every cut to cite `BEATGRID.csv`.\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "7 Shot 01 repair PASS or waiver",
+      "command": "grep -nE 'Evidence status|PASS issued|SELF-CHECK|FAIL' artifacts/ova-bari-s01-wrist-thread/EVIDENCE.md",
+      "output_hash": "ca4da8c1333180ec330e2d6bb8d1d3080d75f2e50b5d4e9e5202fd830240fd7c",
+      "output": "5:**Evidence status:** **UNVERIFIED — design self-check only**\n6:**PASS issued:** no\n12:## FAIL-intent self-check\n37:**SELF-CHECK — not PASS**\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "8 G10 colour lock",
+      "command": "grep -nE 'G10|show LUT|ACEScct|delivery' projects/ova-bari-final-polish/artifacts/showrunner/SIGN-OFF.md",
+      "output_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "output": "",
+      "verdict": "UNVERIFIED"
+    },
+    {
+      "criterion": "9 Magnific finishing ops feasible",
+      "command": "python3 stat polish preview sizes",
+      "output_hash": "0016b964aae4214b26c4b264500295c89659d8ce2762d1b2849d03c262497dcb",
+      "output": "projects/ova-bari-final-polish/renders/OVA-BARI-POLISH-1080p.mp4 181923068\nprojects/ova-bari-final-polish/renders/OVA-BARI-POLISH-4K.mp4 993481685\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "10 G11 QC + G12",
+      "command": "grep -nE 'G0|G0.5|G8|G12|withheld|BLOCKED' projects/ova-bari-final-polish/artifacts/showrunner/SIGN-OFF.md",
+      "output_hash": "05027d51a8e1d4532288fcbbf4d1f1c2cce38b948a4418b59317835078ad0f0f",
+      "output": "1:# SIGN-OFF — G12\n5:Sign-off is withheld.\n9:| G0 | BLOCKED | Day count still missing; budget class S recorded |\n10:| G0.5 | BLOCKED | Author text `waiver` recorded; per-row SIGNED Y/N and master-use WAV name still absent |\n11:| G8 | BLOCKED | Valid timed G1 and G4 sign-offs are absent; formal picture lock is false |\n12:| G12 | BLOCKED | Earlier gates and approvals are incomplete |\n17:2. For each G0.5 row, supply SIGNED Y/N plus a real document path or a per-row waiver. Master-use must name the exact WAV file.\n19:4. Record formal G8 only after those rows are valid.\n20:5. Re-run independent verification before G12 sign-off.\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "11 Independent QI verify",
+      "command": "python3 QI file listing",
+      "output_hash": "4d66582c73b2f18227819f3bb61e6ad74da68d72fe895687ac9ecb7fc8a3ffba",
+      "output": "QI files: empty\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "12 No false final label",
+      "command": "grep -nE 'PREVIEW ONLY|not a verified final|Polish MP4' projects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md artifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md",
+      "output_hash": "56d32d6675b98554761e3bb80a36ffd14cf653611954752ac3f5fa363554112d",
+      "output": "projects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md:60:Budget class `S` remains recorded. This turn records `waiver`. Day count was not supplied. The G0.5 template requires, for each row, SIGNED Y/N plus a document path or waiver. This statement does not name the rows and does not supply SIGNED Y/N. Master-use still requires the exact WAV filename. Publication intent remains `N`. A single unbound `waiver` is not applied to every row. It is not a studio mp4/wav/zip write waiver. Disk rows that marked G0.5 SIGNED at 2026-12-20T02:30:00Z and 2026-12-20T02:32:00Z were not accepted. A disk day-count mark of 3 dated 2026-12-20T02:32:00Z was not accepted. A disk G2 lock dated 2026-12-20T02:34:00Z was not accepted. Gate order and the write ban still take precedence. Quality Inspector stays unspawned because no candidate-master BUILD-LOG exists. Downstream picture steps stay held. Existing polish renders may be shown only as preview. They are not a verified final.\nprojects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md:95:| Polish MP4 labeling | PREVIEW ONLY; may not be labeled final |\nprojects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md:99:| Show final version | PREVIEW ONLY — verified final requires G12 and independent verify |\nprojects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md:106:| Final edited and polished show | PREVIEW ONLY — existing `OVA-BARI-POLISH-1080p.mp4` 181923068 bytes; new master write held |\nartifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md:40:Existing polish renders may be shown only as preview. They are not a verified final.\n",
+      "verdict": "PARTIAL"
+    }
+  ]
+}

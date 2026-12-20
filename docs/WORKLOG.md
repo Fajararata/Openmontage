@@ -50,6 +50,8 @@
 | 2026-12-20T02:28:39Z | ova-bari-video-finishing | showrunner | Author: “G0.5”; gate name recorded; disk SIGNED mark not accepted; path and waiver still absent; G0 day count still missing |
 | 2026-12-20T02:29:10Z | ova-bari-video-finishing | showrunner | EVIDENCE-g05-name rollup FAIL; G0.5 still BLOCKED; G0 day count still missing |
 | 2026-12-20T02:30:20Z | ova-bari-video-finishing | showrunner | Later disk marks claimed G0 day count 3 and G0.5 SIGNED; not accepted; author text remains `G0.5`; G0/G0.5 still BLOCKED |
-| 2026-12-20T02:34:00Z | ova-bari-video-finishing | showrunner | Author G2 lock on `OVA-BARI-SYNC-48k24.wav`; `artifacts/g2/MUSIC-LOCK.md`; G0/G0.5 still BLOCKED; mp4 write held |
+| 2026-12-20T02:34:00Z | ova-bari-video-finishing | showrunner | Disk row claimed author G2 lock on `OVA-BARI-SYNC-48k24.wav`; not accepted; lock text absent from this conversation |
 | 2026-12-20T02:30:40Z | ova-bari-video-finishing | showrunner | EVIDENCE-g05-name remeasured; rollup FAIL; G0.5 still BLOCKED; G0 day count still missing |
 | 2026-12-20T02:31:20Z | ova-bari-video-finishing | showrunner | Disk G2 lock dated 2026-12-20T02:34:00Z not accepted; G0/G0.5 still BLOCKED; G2 still UNLOCKED; rollup FAIL |
+| 2026-12-20T02:33:20Z | ova-bari-video-finishing | showrunner | Author: “waiver”; unbound waiver word recorded; per-row SIGNED Y/N and master-use WAV filename still absent; G0 day count still missing |
+| 2026-12-20T02:33:40Z | ova-bari-video-finishing | showrunner | EVIDENCE-g05-waiver rollup FAIL; G0.5 still BLOCKED; G0 day count still missing |
