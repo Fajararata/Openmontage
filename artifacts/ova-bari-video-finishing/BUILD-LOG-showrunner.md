@@ -44,3 +44,6 @@ QuickTime holds `OVA-BARI-POLISH-1080p.mp4` size 181923068. Playback frames were
 Existing polish renders may be shown only as preview. They are not a verified final.
 Quality Inspector was not spawned. No candidate-master BUILD-LOG exists.
 New master write was not performed.
+
+Evidence pair: `artifacts/ova-bari-video-finishing/EVIDENCE-final-autopilot.md` and `EVIDENCE-final-autopilot.json`.
+Computed rollup: `FAIL`.

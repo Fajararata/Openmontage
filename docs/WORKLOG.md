@@ -44,3 +44,4 @@
 | 2026-12-20T02:20:54Z | ova-bari-video-finishing | showrunner | Author: “SELF-CHECK,” and “gna github u ara bolor anhajesht qayler”; G0/G0.5 still BLOCKED; HEAD matches origin; no open PR |
 | 2026-12-20T02:21:00Z | ova-bari-video-finishing | showrunner | EVIDENCE-github-selfcheck rollup FAIL; ruflo analyze exit 0 risk low 0/100; G0 day count still missing |
 | 2026-12-20T02:24:55Z | ova-bari-video-finishing | showrunner | Author: “make final edited and polished all show me” and “/autopilot”; 1080p preview opened in QuickTime; no open PR; G0/G0.5 still BLOCKED |
+| 2026-12-20T02:25:30Z | ova-bari-video-finishing | showrunner | EVIDENCE-final-autopilot rollup FAIL; preview only; G0 day count still missing |
