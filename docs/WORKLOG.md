@@ -41,3 +41,5 @@
 | 2026-12-20T02:19:00Z | ova-bari-video-finishing | showrunner | EVIDENCE-autopilot-next rollup FAIL; cited superpowers rollup FAIL; no open PR |
 | 2026-12-20T02:19:21Z | ova-bari-video-finishing | showrunner | Author: “/verification-quality” and “/usingsuperpowers”; G0/G0.5 still BLOCKED; QI not spawned; finishing held |
 | 2026-12-20T02:20:00Z | ova-bari-video-finishing | showrunner | EVIDENCE-usingsuperpowers rollup FAIL; ruflo analyze still running; G0 day count still missing |
+| 2026-12-20T02:20:54Z | ova-bari-video-finishing | showrunner | Author: “SELF-CHECK,” and “gna github u ara bolor anhajesht qayler”; G0/G0.5 still BLOCKED; HEAD matches origin; no open PR |
+| 2026-12-20T02:21:00Z | ova-bari-video-finishing | showrunner | EVIDENCE-github-selfcheck rollup FAIL; ruflo analyze exit 0 risk low 0/100; G0 day count still missing |

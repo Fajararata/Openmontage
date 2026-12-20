@@ -1,0 +1,111 @@
+{
+  "task_id": "ova-bari-video-finishing",
+  "timestamp": "2026-12-20T02:20:54Z",
+  "author_invocation_verbatim": "gna github u ara bolor anhajesht qayler",
+  "prior_unanswered": "SELF-CHECK,",
+  "seat": "showrunner",
+  "verdict_language": "SELF-CHECK — not PASS",
+  "github": {
+    "head": "7f02a698cc54c691a8b1138b96d8ae382b2e9968",
+    "origin_head_matches": true,
+    "gh_auth": "not logged in",
+    "open_pr": null,
+    "closed_pr": 5,
+    "cursor_github_open_prs": []
+  },
+  "ruflo_analyze": {
+    "command": "npx ruflo@3.80.0 analyze diff HEAD~1 --risk",
+    "exit_code": 0,
+    "risk": "low",
+    "risk_score": "0/100",
+    "type": "docs",
+    "terminal_sha256": "e708cf4e63380ca94dcc9929a95a5ba227d1daf0f75f4771d1fd8b3df811a175",
+    "note": "Docs diff only. Truth scoring and verify rollback are not shipped. This is not QI PASS."
+  },
+  "rows": [
+    {
+      "criterion": "1 G0 recorded: WANT OBSTACLE A->B budget class day count",
+      "command": "grep -nE 'Named WANT|Named OBSTACLE|Named state change|Budget class|Day count|G0 status' projects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md",
+      "output_hash": "ce1d4f1660baac21250bd158966757abbd33760708c802b6038ecabbff58a285",
+      "output": "50:Budget class `S` remains recorded. This turn records `SELF-CHECK,` and the GitHub necessary-steps request. Day count was not supplied. No evidence path was supplied. The word `waiver` was not used. Publication intent remains `N`. A GitHub pull request is not publication of the music video. Gate order and the write ban still take precedence. Quality Inspector stays unspawned because no candidate-master BUILD-LOG exists. Downstream picture steps stay held. Existing polish renders may be shown only as preview. They are not a verified final.\n61:| Named WANT | The accused wants the court to recognize his agency and hear him as a person rather than read him as evidence. |\n62:| Named OBSTACLE | The court’s measuring apparatus, officers, witnesses, and ruler convert wrist threads into a verdict while the hidden operator watches from the woodwork. |\n63:| Named state change A→B | A man enters as an isolated object controlled by one wine thread; contact from the older witness reveals that the thread binds every rank, and the final apparatus exposes the court itself as a puppet. |\n64:| Budget class (S / M / L) | S — author text `S` at 2026-12-20T02:07:35Z |\n65:| Day count | MISSING — still unselected |\n67:**G0 status: BLOCKED.** Day count is still absent.\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "2 G0.5 rights closed",
+      "command": "grep -nE 'G0.5 status|Sync license|Master-use license|Likeness / artist|Source-generation|Publication intent|Location release|Minors|Drone|Insurance' projects/ova-bari-final-polish/artifacts/G0.5-RIGHTS.md",
+      "output_hash": "997d3c153a60c1f78915a8eea593dd2e30b65d28df85376fcad88ed1597932c5",
+      "output": "17:This turn records `SELF-CHECK,` and the GitHub necessary-steps request. Neither statement supplies an evidence path or uses the word `waiver`. Publication intent remains `N`.\n21:| Sync license | `gna github u ara bolor anhajesht qayler` | REQUEST RECORDED — no evidence path; waiver word not used |\n22:| Master-use license | `gna github u ara bolor anhajesht qayler` + `OVA-BARI-SYNC-48k24.wav` | REQUEST RECORDED — no evidence path; waiver word not used |\n23:| Location release | `gna github u ara bolor anhajesht qayler` | REQUEST RECORDED — no evidence path; waiver word not used |\n24:| Likeness / artist agreement | `gna github u ara bolor anhajesht qayler` | REQUEST RECORDED — no evidence path; waiver word not used |\n25:| Minors permission | `gna github u ara bolor anhajesht qayler` | REQUEST RECORDED — no evidence path; waiver word not used |\n26:| Drone permit | `gna github u ara bolor anhajesht qayler` | REQUEST RECORDED — no evidence path; waiver word not used |\n27:| Insurance | `gna github u ara bolor anhajesht qayler` | REQUEST RECORDED — no evidence path; waiver word not used |\n28:| Source-generation / AI distribution rights | `gna github u ara bolor anhajesht qayler` | REQUEST RECORDED — no evidence path; waiver word not used |\n29:| Publication intent | N (prior author text 2026-12-19T23:55:40Z) | RECORDED N — this turn did not change publication |\n31:**G0.5 status: BLOCKED.** The GitHub necessary-steps request is recorded. Each row still lacks a real existing path or the explicit word `waiver`. This statement is not a studio mp4/wav/zip write waiver.\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "3 Magnific connected",
+      "command": "python3 mcp.json servers + GetDynamicTools pattern magnific",
+      "output_hash": "f83a4eecdd45e1d4f22b0994ba94ebd049946939e8da2b6f4eece9658523618a",
+      "output": "servers=['logic-pro', 'ace-studio', 'audio-mixing-mastering', 'local-fleet']\nmagnific_in_mcp=False\nGetDynamicTools pattern magnific: no magnific namespace\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "4 Write policy for delivery",
+      "command": "grep -nE 'waiver|write|github|SELF-CHECK' projects/ova-bari-final-polish/artifacts/APPROVALS.md artifacts/ova-bari-video-finishing/BRIEF.md | tail -20",
+      "output_hash": "4b78858d6362b16c608eeaa436c7c39e21b3154914965aa3829f8a942400d47b",
+      "output": "projects/ova-bari-final-polish/artifacts/APPROVALS.md:79:| G0.5 CURRENT RIGHTS | `artifacts/G0.5-RIGHTS.md` | author | BLOCKED — next/autopilot request recorded; no real path or explicit waiver | 2026-12-20T02:18:08Z | Autopilot has no open pull request; path and waiver word absent; publication remains N |\nprojects/ova-bari-final-polish/artifacts/APPROVALS.md:81:| G0.5 CURRENT RIGHTS | `artifacts/G0.5-RIGHTS.md` | author | BLOCKED — superpowers request recorded; no real path or explicit waiver | 2026-12-20T02:19:21Z | Skill invocation is not rights attestation; path and waiver word absent; publication remains N |\nprojects/ova-bari-final-polish/artifacts/APPROVALS.md:82:| G0 CURRENT INTAKE | `artifacts/showrunner/BRIEF.md` | author | BLOCKED — day count still missing; budget class S recorded | 2026-12-20T02:20:54Z | Author: “SELF-CHECK,” then “gna github u ara bolor anhajesht qayler”; no day count supplied |\nprojects/ova-bari-final-polish/artifacts/APPROVALS.md:83:| G0.5 CURRENT RIGHTS | `artifacts/G0.5-RIGHTS.md` | author | BLOCKED — GitHub necessary-steps request recorded; no real path or explicit waiver | 2026-12-20T02:20:54Z | Self-check and GitHub request are not rights attestation; path and waiver word absent; publication remains N |\nartifacts/ova-bari-video-finishing/BRIEF.md:6:**Studio director:** routing only — no PASS, no media write, no shell  \nartifacts/ova-bari-video-finishing/BRIEF.md:22:| `/video-finishing` | Magnific cloud pipeline (metadata → cut ≤20 s → grade → upscale → deliver) | **No** — G0/G0.5, Magnific MCP, writes blocked; **plan only** below |\nartifacts/ova-bari-video-finishing/BRIEF.md:23:| `/video-edit` | Local ffprobe/ffmpeg | **No** — studio mp4/wav/zip write ban; gate seats **video-edit** / **editorial** not handed off |\nartifacts/ova-bari-video-finishing/BRIEF.md:25:| `video-finishing-orchestrator` (parent seat) | Multi-step finishing + QC remediation when gates allow | **No** — parent may spawn **after** criteria 1–2 + write policy; not before showrunner intake |\nartifacts/ova-bari-",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "5 G2 music lock",
+      "command": "grep -nE 'G2 MUSIC LOCK|Author has not separately locked' projects/ova-bari-final-polish/artifacts/APPROVALS.md",
+      "output_hash": "a23fece6373bc2f24ad80e8d93e242a4e311e673496b7bdb3a769c247e8942e5",
+      "output": "11:| G2 MUSIC LOCK | sync WAV | music-sound | EXECUTED. Author has not separately locked the WAV | 2026-12-15 | ASTRA state warning: WAV final status unconfirmed |\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "6 G6 editorial cut-to-grid",
+      "command": "grep -nE 'Cut-to-grid|UNTRACKED_PICKUP|not ready|BEATGRID' projects/ova-bari-final-polish/artifacts/editorial/CUT-LOG.md",
+      "output_hash": "837a25e54b7d070074be9c483aefcecbfb804b013196d10e8971a61447788348",
+      "output": "15:- Cut-to-grid: **not ready**. The measured `artifacts/g2/ASL-BARS.csv` marks shots 02-05 as `UNTRACKED_PICKUP`; shot 01 is `START` without a BEATGRID citation. Several later boundaries are marked `OFF`. The card requires every cut to cite `BEATGRID.csv`.\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "7 Shot 01 repair PASS or waiver",
+      "command": "grep -nE 'Evidence status|PASS issued|SELF-CHECK|FAIL' artifacts/ova-bari-s01-wrist-thread/EVIDENCE.md",
+      "output_hash": "ca4da8c1333180ec330e2d6bb8d1d3080d75f2e50b5d4e9e5202fd830240fd7c",
+      "output": "5:**Evidence status:** **UNVERIFIED — design self-check only**\n6:**PASS issued:** no\n12:## FAIL-intent self-check\n37:**SELF-CHECK — not PASS**\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "8 G10 colour lock",
+      "command": "grep -nE 'G10|show LUT|ACEScct|delivery' projects/ova-bari-final-polish/artifacts/showrunner/SIGN-OFF.md",
+      "output_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "output": "",
+      "verdict": "UNVERIFIED"
+    },
+    {
+      "criterion": "9 Magnific finishing ops feasible",
+      "command": "python3 stat polish preview sizes",
+      "output_hash": "0016b964aae4214b26c4b264500295c89659d8ce2762d1b2849d03c262497dcb",
+      "output": "projects/ova-bari-final-polish/renders/OVA-BARI-POLISH-1080p.mp4 181923068\nprojects/ova-bari-final-polish/renders/OVA-BARI-POLISH-4K.mp4 993481685\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "10 G11 QC + G12",
+      "command": "grep -nE 'G0|G0.5|G8|G12|withheld|BLOCKED' projects/ova-bari-final-polish/artifacts/showrunner/SIGN-OFF.md",
+      "output_hash": "0fec4674ea474dca13606c449c994b042401b7d1f49310c55f2f8caeb9f3340f",
+      "output": "1:# SIGN-OFF — G12\n5:Sign-off is withheld.\n9:| G0 | BLOCKED | Day count still missing; budget class S recorded |\n10:| G0.5 | BLOCKED | GitHub necessary-steps request recorded; real path and waiver word still absent |\n11:| G8 | BLOCKED | Valid timed G1 and G4 sign-offs are absent; formal picture lock is false |\n12:| G12 | BLOCKED | Earlier gates and approvals are incomplete |\n17:2. Supply a real document path or an explicit waiver for each G0.5 row.\n19:4. Record formal G8 only after those rows are valid.\n20:5. Re-run independent verification before G12 sign-off.\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "11 Independent QI verify",
+      "command": "python3 QI file listing",
+      "output_hash": "4d66582c73b2f18227819f3bb61e6ad74da68d72fe895687ac9ecb7fc8a3ffba",
+      "output": "QI files: empty\n",
+      "verdict": "FAIL"
+    },
+    {
+      "criterion": "12 No false final label",
+      "command": "grep -nE 'PREVIEW ONLY|not a verified final|Polish MP4' projects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md artifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md",
+      "output_hash": "ca0647511207d1101e1df818b4fe709728367f36b9c0dc128abd8f1f0c160a9d",
+      "output": "projects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md:50:Budget class `S` remains recorded. This turn records `SELF-CHECK,` and the GitHub necessary-steps request. Day count was not supplied. No evidence path was supplied. The word `waiver` was not used. Publication intent remains `N`. A GitHub pull request is not publication of the music video. Gate order and the write ban still take precedence. Quality Inspector stays unspawned because no candidate-master BUILD-LOG exists. Downstream picture steps stay held. Existing polish renders may be shown only as preview. They are not a verified final.\nprojects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md:81:| Polish MP4 labeling | PREVIEW ONLY; may not be labeled final |\nprojects/ova-bari-final-polish/artifacts/showrunner/BRIEF.md:85:| Show final version | PREVIEW ONLY — verified final requires G12 and independent verify |\nartifacts/ova-bari-video-finishing/BUILD-LOG-showrunner.md:29:Existing polish renders may be shown only as preview. They are not a verified final.\n",
+      "verdict": "PARTIAL"
+    }
+  ]
+}
