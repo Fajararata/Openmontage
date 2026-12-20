@@ -5,15 +5,15 @@ Verdict: SELF-CHECK — not PASS
 **Task ID:** `ova-bari-video-finishing`  
 **Seat:** showrunner  
 **Gate:** G0 + G0.5  
-**Timestamp:** 2026-12-20T00:59:58Z
+**Timestamp:** 2026-12-20T01:07:15Z
 
 ## Intake recorded
 
-Author returned the intake template with blank values and wrote `CONFIRM`.
-
-Budget class remains the unchosen list `S / M / L`. Day count is empty. Rights rows still contain `<real existing path> OR waiver`.
+Author statement this turn, verbatim: `confirm go final result how me`.
 
 Not supplied: a chosen budget class, a day count, a real rights evidence path, or an explicit waiver.
+
+Existing polish renders may be shown only as preview. They are not a verified final.
 
 Prior state remains: WANT, OBSTACLE, and A→B are recorded; publication intent is `N`.
 
