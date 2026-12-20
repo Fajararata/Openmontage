@@ -5,7 +5,7 @@ Verdict: SELF-CHECK — not PASS
 **Task ID:** `ova-bari-video-finishing`  
 **Seat:** showrunner  
 **Gate:** G0 + G0.5  
-**Timestamp:** 2026-12-20T01:35:00Z
+**Timestamp:** 2026-12-20T02:04:27Z
 
 ## Intake recorded
 
@@ -15,17 +15,25 @@ Author statement, verbatim, scene and blink request: `uxxi es scene, yev togh bo
 
 Author statement, verbatim, face and duplicate request: `correct all characters face and dont make dublicated characters an whole movie`.
 
-Author statement this turn, verbatim: `go final steps and sow me`.
+Author statement, verbatim: `go final steps and sow me`.
+
+Author statement, verbatim: `uxxi amen inch i confirm`.
+
+Author statement, verbatim: `next ara bolor anhajesht qaylker i congirm`.
+
+Author statement this turn, verbatim: `go next`.
 
 Not supplied: a chosen budget class, a day count, a real rights evidence path, or an explicit waiver.
 
-Existing polish renders may be shown only as preview. They are not a verified final.
+The words `confirm`, `congirm`, and `go next` do not select those fields.
 
-A this-turn shell probe of the preview files was rejected by studio policy (`Blocked by studio policy: write of mp4/zip/wav`). Current file size and sha256 are UNVERIFIED this turn.
+Existing polish renders may be shown only as preview. They are not a verified final.
 
 Prior state remains: WANT, OBSTACLE, and A→B are recorded; publication intent is `N`.
 
 Not authorized: production-seat dispatch, finishing writes, publication, G12, or final labeling.
+
+Swarm start: DENIED.
 
 ## Handoff acceptance self-check
 
@@ -40,3 +48,4 @@ Not authorized: production-seat dispatch, finishing writes, publication, G12, or
 ## Video-finishing hold
 
 `video_finishing_may_start = no`.
+`swarm_may_start = no`.

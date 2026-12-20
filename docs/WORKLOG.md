@@ -20,3 +20,6 @@
 | 2026-12-20T01:07:15Z | ova-bari-video-finishing | showrunner | Author asked to see the final result; G0/G0.5 still BLOCKED; polish MP4 remains preview-only |
 | 2026-12-20T01:25:00Z | ova-bari-video-finishing | showrunner | Author asked to fix shot 20, blink on snare, correct faces, and remove duplicate characters; stills inspected; picture rewrite held; G0/G0.5 still BLOCKED |
 | 2026-12-20T01:35:00Z | ova-bari-video-finishing | showrunner | Author: “go final steps and sow me”; G0/G0.5 still BLOCKED; final steps held; polish remains preview-only |
+| 2026-12-20T02:02:00Z | ova-bari-video-finishing | showrunner | Author: “uxxi amen inch i confirm”; G0/G0.5 still BLOCKED; confirm did not supply budget, days, or rights |
+| 2026-12-20T02:04:00Z | ova-bari-video-finishing | showrunner | Author: “next ara bolor anhajesht qaylker i congirm”; legal next work is intake only; G0/G0.5 still BLOCKED |
+| 2026-12-20T02:04:27Z | ova-bari-video-finishing | showrunner | Author: “go next”; G0/G0.5 still BLOCKED; finishing held; next=budget, days, rights path or waiver |
