@@ -23,3 +23,10 @@
 | 2026-12-20T02:02:00Z | ova-bari-video-finishing | showrunner | Author: “uxxi amen inch i confirm”; G0/G0.5 still BLOCKED; confirm did not supply budget, days, or rights |
 | 2026-12-20T02:04:00Z | ova-bari-video-finishing | showrunner | Author: “next ara bolor anhajesht qaylker i congirm”; legal next work is intake only; G0/G0.5 still BLOCKED |
 | 2026-12-20T02:04:27Z | ova-bari-video-finishing | showrunner | Author: “go next”; G0/G0.5 still BLOCKED; finishing held; next=budget, days, rights path or waiver |
+| 2026-12-20T02:06:30Z | ova-bari-video-finishing | showrunner | Author: “ext”; read as next; G0/G0.5 still BLOCKED; finishing held |
+| 2026-12-20T02:05:23Z | ova-bari-video-finishing | showrunner | EVIDENCE-go-next rollup FAIL; 1080p preview 181923068 bytes; 4K preview 993481685 bytes; G0 budget/days still missing |
+| 2026-12-20T02:07:35Z | ova-bari-video-finishing | showrunner | Author: “S”; budget class S recorded; day count still missing; G0/G0.5 still BLOCKED; finishing held |
+| 2026-12-20T02:08:00Z | ova-bari-video-finishing | showrunner | Author skill stack; G0/G0.5 still BLOCKED; finishing held |
+| 2026-12-20T02:08:03Z | ova-bari-video-finishing | showrunner | Author: “S”; budget class S recorded; day count still missing; G0/G0.5 still BLOCKED; finishing held |
+| 2026-12-20T02:08:03Z | ova-bari-video-finishing | showrunner | EVIDENCE-budget-s rollup FAIL; G0 day count still missing; G0.5 still BLOCKED |
+| 2026-12-20T02:09:00Z | ova-bari-video-finishing | showrunner | EVIDENCE-skill-stack rollup FAIL; skill stack held; G0 day count still missing; G0.5 still BLOCKED |
