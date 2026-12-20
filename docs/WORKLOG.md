@@ -16,3 +16,4 @@
 | 2026-12-19T23:55:40Z | ova-bari-video-finishing | showrunner | Author named WANT/OBSTACLE/A→B and publication N; budget `S / M / L` and day count `<թիվ>` left as placeholders; G0/G0.5 still BLOCKED |
 | 2026-12-20T00:14:42Z | ova-bari-video-finishing | showrunner | Author G0.5 rows used `/path/to/doc` (missing) and `կամ waiver`; G0/G0.5 still BLOCKED; finishing held |
 | 2026-12-20T00:58:28Z | ova-bari-video-finishing | showrunner | Author: “conGO FINAL STEP”; G0/G0.5 still BLOCKED; finishing held; next=budget, days, rights path or waiver |
+| 2026-12-20T00:59:58Z | ova-bari-video-finishing | showrunner | Author returned blank intake template and CONFIRM; G0/G0.5 still BLOCKED; finishing held |

@@ -5,15 +5,17 @@ Verdict: SELF-CHECK — not PASS
 **Task ID:** `ova-bari-video-finishing`  
 **Seat:** showrunner  
 **Gate:** G0 + G0.5  
-**Timestamp:** 2026-12-20T00:58:28Z
+**Timestamp:** 2026-12-20T00:59:58Z
 
 ## Intake recorded
 
-Author statement this turn, verbatim: `conGO FINAL STEP`.
+Author returned the intake template with blank values and wrote `CONFIRM`.
 
-Not supplied: budget class, day count, a real rights evidence path, or an explicit waiver.
+Budget class remains the unchosen list `S / M / L`. Day count is empty. Rights rows still contain `<real existing path> OR waiver`.
 
-Prior state remains: WANT, OBSTACLE, and A→B are recorded; publication intent is `N`; G0.5 rows still use the missing path `/path/to/doc` and an unchosen waiver.
+Not supplied: a chosen budget class, a day count, a real rights evidence path, or an explicit waiver.
+
+Prior state remains: WANT, OBSTACLE, and A→B are recorded; publication intent is `N`.
 
 Not authorized: production-seat dispatch, finishing writes, publication, G12, or final labeling.
 
