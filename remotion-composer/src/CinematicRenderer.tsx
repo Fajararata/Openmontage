@@ -1,5 +1,5 @@
 import React from "react";
-import { loadFont } from "@remotion/google-fonts/SpaceGrotesk";
+import { loadSpaceGrotesk } from "./lib/localFonts";
 import {
   AbsoluteFill,
   Audio,
@@ -13,15 +13,16 @@ import {
 } from "remotion";
 
 import { CinematicRendererProps, CinematicTone, CinematicVideoScene } from "./cinematic/types";
+import {
+  resolveSceneDurationFrames,
+  resolveTrimAfterFrames,
+} from "./cinematic/trim-after.js";
 import { CaptionOverlay } from "./components/CaptionOverlay";
 import { resolveAsset } from "./lib/resolveAsset";
 
 const FPS = 30;
 
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "700"],
-  subsets: ["latin"],
-});
+const { fontFamily } = loadSpaceGrotesk(["400", "500", "700"]);
 
 const toneGradient = (tone: CinematicTone) => {
   switch (tone) {
@@ -40,7 +41,7 @@ const toneGradient = (tone: CinematicTone) => {
 const SceneVideo: React.FC<{ scene: CinematicVideoScene }> = ({ scene }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const durationInFrames = Math.max(1, Math.round(scene.durationSeconds * fps));
+  const durationInFrames = resolveSceneDurationFrames(scene, fps);
   const fadeInFrames = scene.fadeInFrames ?? 10;
   const fadeOutFrames = scene.fadeOutFrames ?? 10;
   const fadeOutStart = Math.max(0, durationInFrames - fadeOutFrames);
@@ -69,10 +70,9 @@ const SceneVideo: React.FC<{ scene: CinematicVideoScene }> = ({ scene }) => {
     scene.trimBeforeSeconds !== undefined
       ? Math.round(scene.trimBeforeSeconds * fps)
       : undefined;
-  const trimAfter =
-    scene.trimAfterSeconds !== undefined
-      ? Math.round(scene.trimAfterSeconds * fps)
-      : undefined;
+  // Scaled so Remotion's rate-blind internal trim bound expires exactly
+  // when playback reaches the caller's trimAfterSeconds (see helper).
+  const trimAfter = resolveTrimAfterFrames(scene, fps);
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#020407", opacity }}>
@@ -120,6 +120,8 @@ const SignalTexture: React.FC<{
   lineCount: number;
 }> = ({ accent, intensity, lineCount }) => {
   const frame = useCurrentFrame();
+  // The frame width, not a hardcoded 1920: odd lines sit on the right edge.
+  const { width: frameWidth } = useVideoConfig();
 
   return (
     <AbsoluteFill style={{ pointerEvents: "none" }}>
@@ -128,7 +130,7 @@ const SignalTexture: React.FC<{
         const opacity = (0.025 + pulse * 0.07) * intensity;
         const width = 18 + ((index * 37) % 56);
         const top = 140 + index * 42;
-        const left = index % 2 === 0 ? 0 : 1920 - width;
+        const left = index % 2 === 0 ? 0 : frameWidth - width;
 
         return (
           <div
@@ -385,7 +387,7 @@ const TitleCard: React.FC<{
   );
 };
 
-const Soundtrack: React.FC<{
+export const Soundtrack: React.FC<{
   src: string;
   volume: number;
   trimBeforeSeconds?: number;
@@ -463,6 +465,7 @@ export const CinematicRenderer: React.FC<CinematicRendererProps> = ({
   soundtrack,
   music,
   captions,
+  captionProps,
 }) => {
   return (
     <AbsoluteFill style={{ backgroundColor: "#000000" }}>
@@ -493,7 +496,11 @@ export const CinematicRenderer: React.FC<CinematicRendererProps> = ({
         <Sequence
           key={scene.id}
           from={Math.round(scene.startSeconds * FPS)}
-          durationInFrames={Math.round(scene.durationSeconds * FPS)}
+          durationInFrames={
+            scene.kind === "video"
+              ? resolveSceneDurationFrames(scene, FPS)
+              : Math.round(scene.durationSeconds * FPS)
+          }
         >
           {scene.kind === "video" ? (
             <SceneVideo scene={scene} />
@@ -522,6 +529,7 @@ export const CinematicRenderer: React.FC<CinematicRendererProps> = ({
           color={captions.color ?? "#F8FAFC"}
           highlightColor={captions.highlightColor ?? "#FBBF24"}
           backgroundColor={captions.backgroundColor ?? "rgba(0, 0, 0, 0.6)"}
+          {...captionProps}
         />
       ) : null}
     </AbsoluteFill>
